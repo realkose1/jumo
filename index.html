@@ -1005,6 +1005,10 @@ const KOREAN_PLAYERS = {
   'FK Crvena Zvezda': { name: '김예건', nameEn: 'Kim Ye-geon', number: 19, position: '미드필더' },
   'Crvena zvezda': { name: '김예건', nameEn: 'Kim Ye-geon', number: 19, position: '미드필더' },
   'Red Star Belgrade': { name: '김예건', nameEn: 'Kim Ye-geon', number: 19, position: '미드필더' },
+  // 송민규 — CD Nacional (포르투갈 프리메이라리가, 2026-08 FC 서울에서 이적). 등번호는 ESPN·FotMob 확인값(#12).
+  'Nacional': { name: '송민규', nameEn: 'Song Min-kyu', number: 12, position: '공격수' },
+  'CD Nacional': { name: '송민규', nameEn: 'Song Min-kyu', number: 12, position: '공격수' },
+  'C.D. Nacional': { name: '송민규', nameEn: 'Song Min-kyu', number: 12, position: '공격수' },
 };
 
 // KOREAN_PLAYERS는 팀명 → 선수 1명 구조라 같은 팀에 한국 선수가 둘 이상이면
@@ -1351,6 +1355,7 @@ const TEAM_SHORT = {
   'Rapid Wien': 'Rapid', 'Sturm Graz': 'Sturm',
   'Sporting CP': 'Sporting', 'Vitoria Guimaraes': 'Guimarães',
   'Fenerbahçe': 'Fener', 'Erzurumspor FK': 'Erzurumspor',
+  'Nacional': 'Nacional', 'C.D. Nacional': 'Nacional', 'CD Nacional': 'Nacional',
   'Midtjylland': 'Midtjylland', 'Copenhagen': 'Copenhagen',
   'Heart of Midlothian': 'Hearts', 'Hibernian': 'Hibs',
   'Dundee United': 'Dundee Utd', 'ST Mirren': 'St Mirren',
@@ -2555,6 +2560,8 @@ const ALL_PLAYERS = [
   { id: 35, name: '김민수',  nameEn: 'Kim Min-su',    number: 10, sport: '축구',   team: 'Rangers',    league: 'SPFL',       position: '공격수',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 60, age: 20, birth: '2006.01.19', height: '177cm', espnLeague: 'sco.1', espnId: 388617, espnTeamId: 257, apiFootballId: 397941, fotmobId: 1684578, addedAt: '2026-08-25' },
   // 김예건 — 제공사(AF·ESPN)에 아직 미등록. 등록되면 apiFootballId/espnId 를 채운다.
   { id: 36, name: '김예건',  nameEn: 'Kim Ye-geon',    number: 19, sport: '축구',   team: 'Crvena Zvezda', league: 'Serbian SuperLiga', position: '미드필더', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 40, age: 18, espnLeague: 'srb.1', fotmobId: 1988738, addedAt: '2026-08-29' },
+  // 송민규 — AF 선수·팀 id 는 로컬에서 확인 불가라 비워 둠(ESPN por.1 로 경기 추적). AF 에서 확인되면 apiFootballId 를 채운다.
+  { id: 37, name: '송민규',  nameEn: 'Song Min-kyu',   number: 12, sport: '축구',   team: 'Nacional',   league: '프리메이라리가', position: '공격수', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 70, age: 27, birth: '1999.09.12', height: '179cm', espnLeague: 'por.1', espnId: 316511, espnTeamId: 3472, fotmobId: 927102, addedAt: '2026-11-28' },
 ];
 const PLAYERS = ALL_PLAYERS.slice(0, 5);
 
@@ -2783,6 +2790,14 @@ const PLAYER_EXTRA = {
     career: [
       { year:'2025–',    team:'Austria Wien', league:'오스트리아 BL', flag:'🇦🇹' },
       { year:'2021–24',  team:'FC 서울',       league:'K리그1',       flag:'🇰🇷' },
+    ],
+  },
+  37: { // 송민규
+    career: [
+      { year:'2026–',    team:'CD Nacional',    league:'포르투갈 1부', flag:'🇵🇹' },
+      { year:'2026',     team:'FC 서울',         league:'K리그1',      flag:'🇰🇷' },
+      { year:'2023–25',  team:'전북 현대 모터스', league:'K리그1',      flag:'🇰🇷' },
+      { year:'2018–22',  team:'포항 스틸러스',    league:'K리그1',      flag:'🇰🇷' },
     ],
   },
   34: { // 송성문
@@ -10048,7 +10063,7 @@ function NewsScreen({ sportFeeds, scrollTopKey = 0, followedNames, onTabBarScrol
       // 추적 선수가 제목에 나오거나(친정팀 복귀·임대 등), 대표팀(모레노호·A매치) 기사일 때만.
       if (item.domestic === 'soccer') {
         const t = item.title || '';
-        const TRACKED_SOCCER = ['손흥민','이강인','김민재','황희찬','황인범','조규성','이한범','오현규','양현준','백승호','배준호','엄지성','설영우','이재성','홍현석','정우영','카스트로프','박승수','김지수','양민혁','이태석','김민수','김예건'];
+        const TRACKED_SOCCER = ['손흥민','이강인','김민재','황희찬','황인범','조규성','이한범','오현규','양현준','백승호','배준호','엄지성','설영우','이재성','홍현석','정우영','카스트로프','박승수','김지수','양민혁','이태석','김민수','김예건','송민규'];
         const ourPlayer = TRACKED_SOCCER.some(n => t.includes(n));
         // K리그 표지가 있는 기사는 제목에 대표팀 말만 있어도 둔다('울산 ○○, 대표팀 발탁').
         const nationalWord = /대표팀|A매치|모레노|태극전사|국가대표(?! 출신)|우즈벡전|에콰도르전|우루과이전|베네수엘라전/.test(t);
