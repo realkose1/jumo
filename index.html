@@ -2560,8 +2560,7 @@ const ALL_PLAYERS = [
   { id: 35, name: '김민수',  nameEn: 'Kim Min-su',    number: 10, sport: '축구',   team: 'Rangers',    league: 'SPFL',       position: '공격수',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 60, age: 20, birth: '2006.01.19', height: '177cm', espnLeague: 'sco.1', espnId: 388617, espnTeamId: 257, apiFootballId: 397941, fotmobId: 1684578, addedAt: '2026-08-25' },
   // 김예건 — 제공사(AF·ESPN)에 아직 미등록. 등록되면 apiFootballId/espnId 를 채운다.
   { id: 36, name: '김예건',  nameEn: 'Kim Ye-geon',    number: 19, sport: '축구',   team: 'Crvena Zvezda', league: 'Serbian SuperLiga', position: '미드필더', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 40, age: 18, espnLeague: 'srb.1', fotmobId: 1988738, addedAt: '2026-08-29' },
-  // 송민규 — AF 선수·팀 id 는 로컬에서 확인 불가라 비워 둠(ESPN por.1 로 경기 추적). AF 에서 확인되면 apiFootballId 를 채운다.
-  { id: 37, name: '송민규',  nameEn: 'Song Min-kyu',   number: 12, sport: '축구',   team: 'Nacional',   league: '프리메이라리가', position: '공격수', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 70, age: 27, birth: '1999.09.12', height: '179cm', espnLeague: 'por.1', espnId: 316511, espnTeamId: 3472, fotmobId: 927102, addedAt: '2026-11-28' },
+  { id: 37, name: '송민규',  nameEn: 'Song Min-kyu',   number: 12, sport: '축구',   team: 'Nacional',   league: 'Primeira Liga', position: '공격수', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 80, age: 27, birth: '1999.09.12', height: '180cm', espnLeague: 'por.1', espnId: 316511, espnTeamId: 3472, apiFootballId: 34598, fotmobId: 927102, addedAt: '2026-11-28' },
 ];
 const PLAYERS = ALL_PLAYERS.slice(0, 5);
 
@@ -2796,8 +2795,8 @@ const PLAYER_EXTRA = {
     career: [
       { year:'2026–',    team:'CD Nacional',    league:'포르투갈 1부', flag:'🇵🇹' },
       { year:'2026',     team:'FC 서울',         league:'K리그1',      flag:'🇰🇷' },
-      { year:'2023–25',  team:'전북 현대 모터스', league:'K리그1',      flag:'🇰🇷' },
-      { year:'2018–22',  team:'포항 스틸러스',    league:'K리그1',      flag:'🇰🇷' },
+      { year:'2021–25',  team:'전북 현대 모터스', league:'K리그1',      flag:'🇰🇷' },
+      { year:'2018–21',  team:'포항 스틸러스',    league:'K리그1',      flag:'🇰🇷' },
     ],
   },
   34: { // 송성문
@@ -3059,7 +3058,7 @@ function TeamBadge({ code, size=36, logo }) {
 
 function PlayerPhoto({ player, style={}, tint='var(--bg)', objectPosition='50% 50%' }) {
   const num = player.number;
-  const imageMap = { '손흥민': 'heungmin.png', '이강인': 'kangin.png', '김민재': 'minjae.png', '조규성': 'guesung.png', '황희찬': 'heechan.png', '황인범': 'inbeom.png', '김하성': 'haseong.png', '이정후': 'junghoo.png', '김혜성': 'hyeseong.png', '오현규': 'hyungyu.png', '양현준': 'hyunjun.png', '백승호': 'seungho.png', '배준호': 'junho.png', '엄지성': 'jisung.png', '설영우': 'youngwoo.png', '이한범': 'hanbeom.png', '이재성': 'jaesung.png', '홍현석': 'hyunseok.png', '정우영': 'wooyeong.png', '카스트로프': 'castrop.png', '박승수': 'seungsoo.png', '김지수': 'jisoo.png', '양민혁': 'minhyeok.png', '이태석': 'taeseok.png', '김민수': 'minsu.png', '김예건': 'yegeon.png', '송성문': 'songsm.png' };
+  const imageMap = { '손흥민': 'heungmin.png', '이강인': 'kangin.png', '김민재': 'minjae.png', '조규성': 'guesung.png', '황희찬': 'heechan.png', '황인범': 'inbeom.png', '김하성': 'haseong.png', '이정후': 'junghoo.png', '김혜성': 'hyeseong.png', '오현규': 'hyungyu.png', '양현준': 'hyunjun.png', '백승호': 'seungho.png', '배준호': 'junho.png', '엄지성': 'jisung.png', '설영우': 'youngwoo.png', '이한범': 'hanbeom.png', '이재성': 'jaesung.png', '홍현석': 'hyunseok.png', '정우영': 'wooyeong.png', '카스트로프': 'castrop.png', '박승수': 'seungsoo.png', '김지수': 'jisoo.png', '양민혁': 'minhyeok.png', '이태석': 'taeseok.png', '김민수': 'minsu.png', '김예건': 'yegeon.png', '송성문': 'songsm.png', '송민규': 'minkyu.png' };
   // 전원 동일 규격 헤드샷(얼굴+어깨)이라 별도 확대 보정이 필요 없다.
   const zoom = null;
   const imagePath = imageMap[player.name] ? `image/${imageMap[player.name]}` : null;
@@ -13528,7 +13527,7 @@ function App() {
   // 팀 이름만으로 매칭하면 동명 구단에 걸린다 — 브라질 3부 'FC Porto'(id 25115)가
   // 황인범 경기로 홈에 떴다(2026-09-22 제보). 이름이 맞아도 API-Football 팀 id 를
   // 아는 구단이면 id 까지 같아야 우리 팀으로 본다(표는 push-cron PLAYERS 의 afTeamId).
-  const AF_TEAM_ID_BY_NAME = {"Los Angeles FC": 1616,"Atletico Madrid": 530,"Rangers": 257,"Glasgow Rangers": 257,"Atlético Madrid": 530,"Atletico de Madrid": 530,"Club Atletico de Madrid": 530,"Bayern Munich": 157,"Bayern München": 157,"FC Bayern München": 157,"FC Bayern": 157,"Schalke 04": 174,"FC Schalke 04": 174,"Schalke": 174,"Midtjylland": 397,"FC Midtjylland": 397,"FC Porto": 212,"Club Brugge": 569,"Club Brugge KV": 569,"Mainz": 164,"FSV Mainz 05": 164,"1. FSV Mainz 05": 164,"Union Berlin": 182,"1. FC Union Berlin": 182,"Borussia Mönchengladbach": 163,"Borussia Monchengladbach": 163,"Newcastle United U21": 7199,"Newcastle U21": 7199,"Brentford": 55,"Westerlo": 261,"KVC Westerlo": 261,"Austria Vienna": 601,"Austria Wien": 601,"Porto": 212,"Celtic": 247,"Celtic FC": 247,"Besiktas": 549,"Beşiktaş": 549,"Besiktas JK": 549,"Beşiktaş JK": 549,"Birmingham City": 54,"Birmingham": 54,"Stoke City": 75,"Stoke": 75,"Swansea City": 76,"Swansea": 76,"Augsburg": 170,"FC Augsburg": 170};
+  const AF_TEAM_ID_BY_NAME = {"Los Angeles FC": 1616,"Atletico Madrid": 530,"Rangers": 257,"Glasgow Rangers": 257,"Atlético Madrid": 530,"Atletico de Madrid": 530,"Club Atletico de Madrid": 530,"Bayern Munich": 157,"Bayern München": 157,"FC Bayern München": 157,"FC Bayern": 157,"Schalke 04": 174,"FC Schalke 04": 174,"Schalke": 174,"Midtjylland": 397,"FC Midtjylland": 397,"FC Porto": 212,"Club Brugge": 569,"Club Brugge KV": 569,"Mainz": 164,"FSV Mainz 05": 164,"1. FSV Mainz 05": 164,"Union Berlin": 182,"1. FC Union Berlin": 182,"Borussia Mönchengladbach": 163,"Borussia Monchengladbach": 163,"Newcastle United U21": 7199,"Newcastle U21": 7199,"Brentford": 55,"Westerlo": 261,"KVC Westerlo": 261,"Austria Vienna": 601,"Austria Wien": 601,"Porto": 212,"Celtic": 247,"Celtic FC": 247,"Besiktas": 549,"Beşiktaş": 549,"Besiktas JK": 549,"Beşiktaş JK": 549,"Birmingham City": 54,"Birmingham": 54,"Stoke City": 75,"Stoke": 75,"Swansea City": 76,"Swansea": 76,"Augsburg": 170,"FC Augsburg": 170,"Nacional": 225,"CD Nacional": 225,"C.D. Nacional": 225};
   const isOurTeam = (name, id) => {
     if (!name) return false;
     if (NATIONAL_TEAMS[name]) return true;

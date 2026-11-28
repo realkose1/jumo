@@ -56,6 +56,7 @@ const PLAYERS = [
   { id: 18, name: '김혜성', en: 'kim',       sport: 'baseball', team: 'Dodgers',     mlbTeam: 'Los Angeles Dodgers', mlbId: 808975 },
   { id: 34, name: '송성문', en: 'song',      sport: 'baseball', team: 'Padres',      mlbTeam: 'San Diego Padres', mlbId: 823550 },
   { id: 35, name: '김민수', nameEn: 'Kim Min-su', sport: 'soccer', team: 'Rangers', afTeamId: 257, afPlayerId: 397941, espnLeague: 'sco.1', espnTeamId: 257 },
+  { id: 37, name: '송민규', nameEn: 'Song Min-kyu', sport: 'soccer', team: 'Nacional', afTeamId: 225, afPlayerId: 34598, espnLeague: 'por.1', espnTeamId: 3472 },
 ];
 
 // 아시안게임 U23 대표팀(리그 803, 팀 10177 'Korea Republic U23'). 이 경기는 개인
