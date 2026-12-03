@@ -1009,6 +1009,11 @@ const KOREAN_PLAYERS = {
   'Nacional': { name: '송민규', nameEn: 'Song Min-kyu', number: 12, position: '공격수' },
   'CD Nacional': { name: '송민규', nameEn: 'Song Min-kyu', number: 12, position: '공격수' },
   'C.D. Nacional': { name: '송민규', nameEn: 'Song Min-kyu', number: 12, position: '공격수' },
+  // 정상빈 — St. Louis City SC (MLS), 2025-07 미네소타에서 이적. 등번호 77은 ESPN·FotMob·AF 공통 확인값.
+  // AF 팀명은 'St. Louis City', ESPN 은 'St. Louis CITY SC'. 이 팀에 다른 한국 선수는 없어 EXTRA 표는 안 쓴다.
+  'St. Louis City': { name: '정상빈', nameEn: 'Jeong Sang-bin', number: 77, position: '공격수' },
+  'St. Louis CITY SC': { name: '정상빈', nameEn: 'Jeong Sang-bin', number: 77, position: '공격수' },
+  'St. Louis City SC': { name: '정상빈', nameEn: 'Jeong Sang-bin', number: 77, position: '공격수' },
 };
 
 // KOREAN_PLAYERS는 팀명 → 선수 1명 구조라 같은 팀에 한국 선수가 둘 이상이면
@@ -1356,6 +1361,7 @@ const TEAM_SHORT = {
   'Sporting CP': 'Sporting', 'Vitoria Guimaraes': 'Guimarães',
   'Fenerbahçe': 'Fener', 'Erzurumspor FK': 'Erzurumspor',
   'Nacional': 'Nacional', 'C.D. Nacional': 'Nacional', 'CD Nacional': 'Nacional',
+  'St. Louis City': 'St. Louis', 'St. Louis CITY SC': 'St. Louis', 'St. Louis City SC': 'St. Louis',
   'Midtjylland': 'Midtjylland', 'Copenhagen': 'Copenhagen',
   'Heart of Midlothian': 'Hearts', 'Hibernian': 'Hibs',
   'Dundee United': 'Dundee Utd', 'ST Mirren': 'St Mirren',
@@ -2561,6 +2567,7 @@ const ALL_PLAYERS = [
   // 김예건 — 제공사(AF·ESPN)에 아직 미등록. 등록되면 apiFootballId/espnId 를 채운다.
   { id: 36, name: '김예건',  nameEn: 'Kim Ye-geon',    number: 19, sport: '축구',   team: 'Crvena Zvezda', league: 'Serbian SuperLiga', position: '미드필더', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 40, age: 18, espnLeague: 'srb.1', fotmobId: 1988738, addedAt: '2026-08-29' },
   { id: 37, name: '송민규',  nameEn: 'Song Min-kyu',   number: 12, sport: '축구',   team: 'Nacional',   league: 'Primeira Liga', position: '공격수', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 80, age: 27, birth: '1999.09.12', height: '180cm', espnLeague: 'por.1', espnId: 316511, espnTeamId: 3472, apiFootballId: 34598, fotmobId: 927102, addedAt: '2026-11-28' },
+  { id: 38, name: '정상빈',  nameEn: 'Jeong Sang-bin', number: 77, sport: '축구',   team: 'St. Louis',  league: 'MLS',        position: '공격수',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 70, age: 24, birth: '2002.04.01', height: '175cm', espnLeague: 'usa.1', espnId: 297256, espnTeamId: 21812, apiFootballId: 237047, fotmobId: 1109166, addedAt: '2026-12-03' },
 ];
 const PLAYERS = ALL_PLAYERS.slice(0, 5);
 
@@ -2797,6 +2804,15 @@ const PLAYER_EXTRA = {
       { year:'2026',     team:'FC 서울',         league:'K리그1',      flag:'🇰🇷' },
       { year:'2021–25',  team:'전북 현대 모터스', league:'K리그1',      flag:'🇰🇷' },
       { year:'2018–21',  team:'포항 스틸러스',    league:'K리그1',      flag:'🇰🇷' },
+    ],
+  },
+  38: { // 정상빈
+    career: [
+      { year:'2025–',    team:'St. Louis City',  league:'MLS',         flag:'🇺🇸' },
+      { year:'2023–25',  team:'Minnesota United',league:'MLS',         flag:'🇺🇸' },
+      { year:'2022–23',  team:'Grasshopper (임대)', league:'스위스 SL',  flag:'🇨🇭' },
+      { year:'2022–23',  team:'Wolverhampton',   league:'EPL',         flag:'🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
+      { year:'2020–21',  team:'수원 삼성 블루윙즈', league:'K리그1',      flag:'🇰🇷' },
     ],
   },
   34: { // 송성문
@@ -3058,7 +3074,7 @@ function TeamBadge({ code, size=36, logo }) {
 
 function PlayerPhoto({ player, style={}, tint='var(--bg)', objectPosition='50% 50%' }) {
   const num = player.number;
-  const imageMap = { '손흥민': 'heungmin.png', '이강인': 'kangin.png', '김민재': 'minjae.png', '조규성': 'guesung.png', '황희찬': 'heechan.png', '황인범': 'inbeom.png', '김하성': 'haseong.png', '이정후': 'junghoo.png', '김혜성': 'hyeseong.png', '오현규': 'hyungyu.png', '양현준': 'hyunjun.png', '백승호': 'seungho.png', '배준호': 'junho.png', '엄지성': 'jisung.png', '설영우': 'youngwoo.png', '이한범': 'hanbeom.png', '이재성': 'jaesung.png', '홍현석': 'hyunseok.png', '정우영': 'wooyeong.png', '카스트로프': 'castrop.png', '박승수': 'seungsoo.png', '김지수': 'jisoo.png', '양민혁': 'minhyeok.png', '이태석': 'taeseok.png', '김민수': 'minsu.png', '김예건': 'yegeon.png', '송성문': 'songsm.png', '송민규': 'minkyu.png' };
+  const imageMap = { '손흥민': 'heungmin.png', '이강인': 'kangin.png', '김민재': 'minjae.png', '조규성': 'guesung.png', '황희찬': 'heechan.png', '황인범': 'inbeom.png', '김하성': 'haseong.png', '이정후': 'junghoo.png', '김혜성': 'hyeseong.png', '오현규': 'hyungyu.png', '양현준': 'hyunjun.png', '백승호': 'seungho.png', '배준호': 'junho.png', '엄지성': 'jisung.png', '설영우': 'youngwoo.png', '이한범': 'hanbeom.png', '이재성': 'jaesung.png', '홍현석': 'hyunseok.png', '정우영': 'wooyeong.png', '카스트로프': 'castrop.png', '박승수': 'seungsoo.png', '김지수': 'jisoo.png', '양민혁': 'minhyeok.png', '이태석': 'taeseok.png', '김민수': 'minsu.png', '김예건': 'yegeon.png', '송성문': 'songsm.png', '송민규': 'minkyu.png', '정상빈': 'sangbin.png' };
   // 전원 동일 규격 헤드샷(얼굴+어깨)이라 별도 확대 보정이 필요 없다.
   const zoom = null;
   const imagePath = imageMap[player.name] ? `image/${imageMap[player.name]}` : null;
@@ -9003,7 +9019,7 @@ const NEWS_PLAYER_IMG = {
   '양현준': 'image/hyunjun.png',
   '이재성': 'image/jaesung.png', '홍현석': 'image/hyunseok.png', '정우영': 'image/wooyeong.png',
   '카스트로프': 'image/castrop.png', '박승수': 'image/seungsoo.png', '김지수': 'image/jisoo.png',
-  '양민혁': 'image/minhyeok.png', '이태석': 'image/taeseok.png', '김민수': 'image/minsu.png', '김예건': 'image/yegeon.png', '송성문': 'image/songsm.png',
+  '양민혁': 'image/minhyeok.png', '이태석': 'image/taeseok.png', '김민수': 'image/minsu.png', '김예건': 'image/yegeon.png', '송성문': 'image/songsm.png', '송민규': 'image/minkyu.png', '정상빈': 'image/sangbin.png',
   '백승호': 'image/seungho.png',
   '배준호': 'image/junho.png',
   '엄지성': 'image/jisung.png',
@@ -10062,7 +10078,7 @@ function NewsScreen({ sportFeeds, scrollTopKey = 0, followedNames, onTabBarScrol
       // 추적 선수가 제목에 나오거나(친정팀 복귀·임대 등), 대표팀(모레노호·A매치) 기사일 때만.
       if (item.domestic === 'soccer') {
         const t = item.title || '';
-        const TRACKED_SOCCER = ['손흥민','이강인','김민재','황희찬','황인범','조규성','이한범','오현규','양현준','백승호','배준호','엄지성','설영우','이재성','홍현석','정우영','카스트로프','박승수','김지수','양민혁','이태석','김민수','김예건','송민규'];
+        const TRACKED_SOCCER = ['손흥민','이강인','김민재','황희찬','황인범','조규성','이한범','오현규','양현준','백승호','배준호','엄지성','설영우','이재성','홍현석','정우영','카스트로프','박승수','김지수','양민혁','이태석','김민수','김예건','송민규','정상빈'];
         const ourPlayer = TRACKED_SOCCER.some(n => t.includes(n));
         // K리그 표지가 있는 기사는 제목에 대표팀 말만 있어도 둔다('울산 ○○, 대표팀 발탁').
         const nationalWord = /대표팀|A매치|모레노|태극전사|국가대표(?! 출신)|우즈벡전|에콰도르전|우루과이전|베네수엘라전/.test(t);
@@ -13527,7 +13543,7 @@ function App() {
   // 팀 이름만으로 매칭하면 동명 구단에 걸린다 — 브라질 3부 'FC Porto'(id 25115)가
   // 황인범 경기로 홈에 떴다(2026-09-22 제보). 이름이 맞아도 API-Football 팀 id 를
   // 아는 구단이면 id 까지 같아야 우리 팀으로 본다(표는 push-cron PLAYERS 의 afTeamId).
-  const AF_TEAM_ID_BY_NAME = {"Los Angeles FC": 1616,"Atletico Madrid": 530,"Rangers": 257,"Glasgow Rangers": 257,"Atlético Madrid": 530,"Atletico de Madrid": 530,"Club Atletico de Madrid": 530,"Bayern Munich": 157,"Bayern München": 157,"FC Bayern München": 157,"FC Bayern": 157,"Schalke 04": 174,"FC Schalke 04": 174,"Schalke": 174,"Midtjylland": 397,"FC Midtjylland": 397,"FC Porto": 212,"Club Brugge": 569,"Club Brugge KV": 569,"Mainz": 164,"FSV Mainz 05": 164,"1. FSV Mainz 05": 164,"Union Berlin": 182,"1. FC Union Berlin": 182,"Borussia Mönchengladbach": 163,"Borussia Monchengladbach": 163,"Newcastle United U21": 7199,"Newcastle U21": 7199,"Brentford": 55,"Westerlo": 261,"KVC Westerlo": 261,"Austria Vienna": 601,"Austria Wien": 601,"Porto": 212,"Celtic": 247,"Celtic FC": 247,"Besiktas": 549,"Beşiktaş": 549,"Besiktas JK": 549,"Beşiktaş JK": 549,"Birmingham City": 54,"Birmingham": 54,"Stoke City": 75,"Stoke": 75,"Swansea City": 76,"Swansea": 76,"Augsburg": 170,"FC Augsburg": 170,"Nacional": 225,"CD Nacional": 225,"C.D. Nacional": 225};
+  const AF_TEAM_ID_BY_NAME = {"Los Angeles FC": 1616,"Atletico Madrid": 530,"Rangers": 257,"Glasgow Rangers": 257,"Atlético Madrid": 530,"Atletico de Madrid": 530,"Club Atletico de Madrid": 530,"Bayern Munich": 157,"Bayern München": 157,"FC Bayern München": 157,"FC Bayern": 157,"Schalke 04": 174,"FC Schalke 04": 174,"Schalke": 174,"Midtjylland": 397,"FC Midtjylland": 397,"FC Porto": 212,"Club Brugge": 569,"Club Brugge KV": 569,"Mainz": 164,"FSV Mainz 05": 164,"1. FSV Mainz 05": 164,"Union Berlin": 182,"1. FC Union Berlin": 182,"Borussia Mönchengladbach": 163,"Borussia Monchengladbach": 163,"Newcastle United U21": 7199,"Newcastle U21": 7199,"Brentford": 55,"Westerlo": 261,"KVC Westerlo": 261,"Austria Vienna": 601,"Austria Wien": 601,"Porto": 212,"Celtic": 247,"Celtic FC": 247,"Besiktas": 549,"Beşiktaş": 549,"Besiktas JK": 549,"Beşiktaş JK": 549,"Birmingham City": 54,"Birmingham": 54,"Stoke City": 75,"Stoke": 75,"Swansea City": 76,"Swansea": 76,"Augsburg": 170,"FC Augsburg": 170,"Nacional": 225,"CD Nacional": 225,"C.D. Nacional": 225,"St. Louis City": 20787};
   const isOurTeam = (name, id) => {
     if (!name) return false;
     if (NATIONAL_TEAMS[name]) return true;
