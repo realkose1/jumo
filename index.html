@@ -2812,7 +2812,7 @@ const PLAYER_EXTRA = {
       { year:'2023–25',  team:'Minnesota United',league:'MLS',         flag:'🇺🇸' },
       { year:'2022–23',  team:'Grasshopper (임대)', league:'스위스 SL',  flag:'🇨🇭' },
       { year:'2022–23',  team:'Wolverhampton',   league:'EPL',         flag:'🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
-      { year:'2020–21',  team:'수원 삼성 블루윙즈', league:'K리그1',      flag:'🇰🇷' },
+      { year:'2020–22',  team:'수원 삼성 블루윙즈', league:'K리그1',      flag:'🇰🇷' },
     ],
   },
   34: { // 송성문
@@ -4394,7 +4394,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
   const finishedHeadline = isFinishedHighlight ? buildFinishedHeadline(highlightMatch) : null;
 
   // landscape image map: Korean name → filename in image/landscape/
-  const LANDSCAPE_MAP = { '손흥민': 'heungmin.jpg', '이강인': 'kangin.jpg', '김민재': 'minjae.jpg', '황희찬': 'heechan.jpg', '황인범': 'inbeom.jpg', '조규성': 'guesung.jpg', '이한범': 'hanbeom.jpg', '오현규': 'hyungyu.jpg', '양현준': 'hyunjun.jpg', '백승호': 'seungho.jpg', '배준호': 'junho.jpg', '엄지성': 'jisung.jpg', '설영우': 'youngwoo.jpg', '김하성': 'haseong.jpg', '이정후': 'junghoo.jpg', '김혜성': 'hyeseong.jpg', '이재성': 'jaesung.jpg', '홍현석': 'hyunseok.jpg', '정우영': 'wooyeong.jpg', '카스트로프': 'castrop.jpg', '박승수': 'seungsoo.jpg', '김지수': 'jisoo.jpg', '양민혁': 'minhyeok.jpg', '이태석': 'taeseok.jpg', '김민수': 'minsu.jpg', '김예건': 'yegeon.jpg', '송성문': 'songsm.jpg' };
+  const LANDSCAPE_MAP = { '손흥민': 'heungmin.jpg', '이강인': 'kangin.jpg', '김민재': 'minjae.jpg', '황희찬': 'heechan.jpg', '황인범': 'inbeom.jpg', '조규성': 'guesung.jpg', '이한범': 'hanbeom.jpg', '오현규': 'hyungyu.jpg', '양현준': 'hyunjun.jpg', '백승호': 'seungho.jpg', '배준호': 'junho.jpg', '엄지성': 'jisung.jpg', '설영우': 'youngwoo.jpg', '김하성': 'haseong.jpg', '이정후': 'junghoo.jpg', '김혜성': 'hyeseong.jpg', '이재성': 'jaesung.jpg', '홍현석': 'hyunseok.jpg', '정우영': 'wooyeong.jpg', '카스트로프': 'castrop.jpg', '박승수': 'seungsoo.jpg', '김지수': 'jisoo.jpg', '양민혁': 'minhyeok.jpg', '이태석': 'taeseok.jpg', '김민수': 'minsu.jpg', '김예건': 'yegeon.jpg', '송성문': 'songsm.jpg', '송민규': 'minkyu.jpg', '정상빈': 'sangbin.jpg' };
   const heroRepName = heroRepOf(highlightMatch)?.name;
   // 대표팀 경기(A대표팀·U-23)면 소속팀 크레스트 대신 태극 배경/칩을 쓴다.
   const heroIsNational = !!heroRepOf(highlightMatch)?.isTeam;
@@ -4589,7 +4589,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
         return (
           <div onClick={() => onMatch(highlightMatch)} style={{ position:'relative', height:260, overflow:'hidden', cursor:'pointer', background:'#111' }}>
             {(hlBgImg && !heroIsNational)
-              ? <img key={hlBgImg} src={hlBgImg} alt="" style={{ position:'absolute', top:0, left:0, bottom:0, width:'113%', height:'100%', objectFit:'cover', objectPosition:'left 20%', animation:'fadeIn 0.7s ease' }}/>
+              ? <img key={hlBgImg} src={hlBgImg} alt="" onError={() => setHlBgImg(null)} style={{ position:'absolute', top:0, left:0, bottom:0, width:'113%', height:'100%', objectFit:'cover', objectPosition:'left 20%', animation:'fadeIn 0.7s ease' }}/>
               : heroIsNational
               ? <NationalHeroBackdrop/>
               : <div style={{ position:'absolute', inset:0, background:'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)' }}>
@@ -4630,7 +4630,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
       <div onClick={() => highlightMatch && onMatch(highlightMatch)} style={{ position:'relative', height:260, overflow:'hidden', marginBottom:0, background:'#111', cursor: highlightMatch ? 'pointer' : 'default' }}>
         {/* Background */}
         {(hlBgImg && !heroIsNational)
-          ? <img key={hlBgImg} src={hlBgImg} alt="" style={{ position:'absolute', top:0, left:0, bottom:0, width:'113%', height:'100%', objectFit:'cover', objectPosition:'left 20%', animation:'fadeIn 0.7s ease' }}/>
+          ? <img key={hlBgImg} src={hlBgImg} alt="" onError={() => setHlBgImg(null)} style={{ position:'absolute', top:0, left:0, bottom:0, width:'113%', height:'100%', objectFit:'cover', objectPosition:'left 20%', animation:'fadeIn 0.7s ease' }}/>
           : heroIsNational
           ? <NationalHeroBackdrop/>
           : <div style={{ position:'absolute', inset:0, background:'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)' }}>
@@ -7621,6 +7621,16 @@ function LiveDetailScreen({ match, onBack, liveApiMatches = [], onPlayer, onTeam
   );
 }
 
+// 상세 히어로 배경. 가로 히어로(image/landscape)는 번들 자산이라 OTA 로 맵만 먼저
+// 나가면 옛 빌드엔 파일이 없다 — 깨진 이미지 대신 목록 헤드샷으로 되돌린다.
+function PlayerHeroBg({ player, file }) {
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => { setFailed(false); }, [file]);
+  return (file && !failed)
+    ? <img src={`image/landscape/${file}`} alt={player.name} onError={() => setFailed(true)} style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', objectPosition:'50% 25%' }}/>
+    : <PlayerPhoto player={player} style={{ position:'absolute', inset:0 }}/>;
+}
+
 // ─── SCREEN: PLAYER PROFILE ───────────────────────────────────
 function PlayerScreen({ player, onBack, onMatch, liveApiMatches = [], statsCache = {}, followedSet, onToggleFollow, muted = false, onToggleMute }) {
   const explain = React.useContext(ExplainCtx);
@@ -7772,11 +7782,8 @@ function PlayerScreen({ player, onBack, onMatch, liveApiMatches = [], statsCache
       {/* Hero */}
       <div style={{ position:'relative', height:320, overflow:'hidden' }}>
         {(() => {
-          const LANDSCAPE = { '손흥민': 'heungmin.jpg', '이강인': 'kangin.jpg', '김민재': 'minjae.jpg', '황희찬': 'heechan.jpg', '황인범': 'inbeom.jpg', '조규성': 'guesung.jpg', '이한범': 'hanbeom.jpg', '오현규': 'hyungyu.jpg', '양현준': 'hyunjun.jpg', '백승호': 'seungho.jpg', '배준호': 'junho.jpg', '엄지성': 'jisung.jpg', '설영우': 'youngwoo.jpg', '김하성': 'haseong.jpg', '이정후': 'junghoo.jpg', '김혜성': 'hyeseong.jpg', '이재성': 'jaesung.jpg', '홍현석': 'hyunseok.jpg', '정우영': 'wooyeong.jpg', '카스트로프': 'castrop.jpg', '박승수': 'seungsoo.jpg', '김지수': 'jisoo.jpg', '양민혁': 'minhyeok.jpg', '이태석': 'taeseok.jpg', '김민수': 'minsu.jpg', '김예건': 'yegeon.jpg', '송성문': 'songsm.jpg' };
-          const file = LANDSCAPE[player.name];
-          return file
-            ? <img src={`image/landscape/${file}`} alt={player.name} style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', objectPosition:'50% 25%' }}/>
-            : <PlayerPhoto player={player} style={{ position:'absolute', inset:0 }}/>;
+          const LANDSCAPE = { '손흥민': 'heungmin.jpg', '이강인': 'kangin.jpg', '김민재': 'minjae.jpg', '황희찬': 'heechan.jpg', '황인범': 'inbeom.jpg', '조규성': 'guesung.jpg', '이한범': 'hanbeom.jpg', '오현규': 'hyungyu.jpg', '양현준': 'hyunjun.jpg', '백승호': 'seungho.jpg', '배준호': 'junho.jpg', '엄지성': 'jisung.jpg', '설영우': 'youngwoo.jpg', '김하성': 'haseong.jpg', '이정후': 'junghoo.jpg', '김혜성': 'hyeseong.jpg', '이재성': 'jaesung.jpg', '홍현석': 'hyunseok.jpg', '정우영': 'wooyeong.jpg', '카스트로프': 'castrop.jpg', '박승수': 'seungsoo.jpg', '김지수': 'jisoo.jpg', '양민혁': 'minhyeok.jpg', '이태석': 'taeseok.jpg', '김민수': 'minsu.jpg', '김예건': 'yegeon.jpg', '송성문': 'songsm.jpg', '송민규': 'minkyu.jpg', '정상빈': 'sangbin.jpg' };
+          return <PlayerHeroBg player={player} file={LANDSCAPE[player.name]}/>;
         })()}
         <div style={{ position:'absolute', inset:0, background:'linear-gradient(to bottom, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.05) 18%, rgba(0,0,0,0) 46%, rgba(0,0,0,0.45) 76%, var(--bg) 100%)' }}/>
         <div style={{ position:'absolute', top:12, left:20, right:20, display:'flex', justifyContent:'space-between', alignItems:'center' }}>
@@ -8631,6 +8638,8 @@ function PlayersScreen({ onPlayer, onAdd, onToggleFollow, onTabBarScroll, follow
     '김하성':'https://a.espncdn.com/i/teamlogos/mlb/500/pit.png',
     '이정후':'https://a.espncdn.com/i/teamlogos/mlb/500/sf.png',
     '김혜성':'https://a.espncdn.com/i/teamlogos/mlb/500/lad.png',
+    '송민규':'https://a.espncdn.com/i/teamlogos/soccer/500/3472.png',
+    '정상빈':'https://a.espncdn.com/i/teamlogos/soccer/500/21812.png',
   };
   // Build a map: player name → team logo URL.
   // Prefer API-Football logos (media.api-sports.io) from live/recent matches —
