@@ -58,6 +58,8 @@ const PLAYERS = [
   { id: 35, name: '김민수', nameEn: 'Kim Min-su', sport: 'soccer', team: 'Rangers', afTeamId: 257, afPlayerId: 397941, espnLeague: 'sco.1', espnTeamId: 257 },
   { id: 37, name: '송민규', nameEn: 'Song Min-kyu', sport: 'soccer', team: 'Nacional', afTeamId: 225, afPlayerId: 34598, espnLeague: 'por.1', espnTeamId: 3472 },
   { id: 38, name: '정상빈', nameEn: 'Jeong Sang-bin', sport: 'soccer', team: 'St. Louis', afTeamId: 20787, afPlayerId: 237047, espnLeague: 'usa.1', espnTeamId: 21812 },
+  // 김예건: ESPN 은 세르비아 리그를 안 다뤄 espn* 는 null(박승수와 같은 AF 전용). 팀 598·선수 606918 은 2026-12-03 AF 실측.
+  { id: 36, name: '김예건', nameEn: 'Kim Ye-geon', sport: 'soccer', team: 'Crvena Zvezda', afTeamId: 598, afPlayerId: 606918, espnLeague: null, espnTeamId: null },
 ];
 
 // 아시안게임 U23 대표팀(리그 803, 팀 10177 'Korea Republic U23'). 이 경기는 개인

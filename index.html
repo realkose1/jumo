@@ -2564,8 +2564,10 @@ const ALL_PLAYERS = [
   { id: 33, name: '이태석',  nameEn: 'Lee Tae-seok',   number: 17, sport: '축구',   team: 'Austria Wien',league: '오스트리아 BL',position: '풀백',    nation: '🇰🇷', goals: 0, assists: 0, matches: 0, rating: 0, startRate: 75, age: 24, birth: '2002.07.28', height: '177cm', espnLeague: 'aut.1', espnId: 297270, espnTeamId: 1382, apiFootballId: 237220, fotmobId: 1107251, addedAt: '2026-08-15' },
   { id: 34, name: '송성문',  nameEn: 'Sung-Mun Song',  number: 24,  sport: '야구',   team: 'Padres',     league: 'MLB',        position: '내야수',   nation: '🇰🇷', goals: 0, assists: 0, matches: 0, rating: 0, startRate: 40, age: 29, birth: '1996.08.29', height: '182cm', mlbId: 823550, addedAt: '2026-08-15' },
   { id: 35, name: '김민수',  nameEn: 'Kim Min-su',    number: 10, sport: '축구',   team: 'Rangers',    league: 'SPFL',       position: '공격수',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 60, age: 20, birth: '2006.01.19', height: '177cm', espnLeague: 'sco.1', espnId: 388617, espnTeamId: 257, apiFootballId: 397941, fotmobId: 1684578, addedAt: '2026-08-25' },
-  // 김예건 — 제공사(AF·ESPN)에 아직 미등록. 등록되면 apiFootballId/espnId 를 채운다.
-  { id: 36, name: '김예건',  nameEn: 'Kim Ye-geon',    number: 19, sport: '축구',   team: 'Crvena Zvezda', league: 'Serbian SuperLiga', position: '미드필더', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 40, age: 18, espnLeague: 'srb.1', fotmobId: 1988738, addedAt: '2026-08-29' },
+  // 김예건 — API-Football 에 등록됨(2026-12-03 확인: 선수 606918, 즈베즈다 팀 598). ESPN 은 세르비아
+  // 리그를 아예 안 다뤄(srb.1 없음) espnLeague/espnId 를 두지 않는다. 생년월일·신장은 FotMob.
+  // afStatsTeamId: 시즌 스탯을 이 AF 팀 기록만으로 센다(사용자 결정 — 이적 전 전북 K리그1 기록 제외).
+  { id: 36, name: '김예건',  nameEn: 'Kim Ye-geon',    number: 19, sport: '축구',   team: 'Crvena Zvezda', league: 'Serbian SuperLiga', position: '미드필더', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 40, age: 18, birth: '2008.08.07', height: '168cm', apiFootballId: 606918, afStatsTeamId: 598, fotmobId: 1988738, addedAt: '2026-08-29' },
   { id: 37, name: '송민규',  nameEn: 'Song Min-kyu',   number: 12, sport: '축구',   team: 'Nacional',   league: 'Primeira Liga', position: '공격수', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 80, age: 27, birth: '1999.09.12', height: '180cm', espnLeague: 'por.1', espnId: 316511, espnTeamId: 3472, apiFootballId: 34598, fotmobId: 927102, addedAt: '2026-11-28' },
   { id: 38, name: '정상빈',  nameEn: 'Jeong Sang-bin', number: 77, sport: '축구',   team: 'St. Louis',  league: 'MLS',        position: '공격수',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 70, age: 24, birth: '2002.04.01', height: '175cm', espnLeague: 'usa.1', espnId: 297256, espnTeamId: 21812, apiFootballId: 237047, fotmobId: 1109166, addedAt: '2026-12-03' },
 ];
@@ -2804,6 +2806,13 @@ const PLAYER_EXTRA = {
       { year:'2026',     team:'FC 서울',         league:'K리그1',      flag:'🇰🇷' },
       { year:'2021–25',  team:'전북 현대 모터스', league:'K리그1',      flag:'🇰🇷' },
       { year:'2018–21',  team:'포항 스틸러스',    league:'K리그1',      flag:'🇰🇷' },
+    ],
+  },
+  36: { // 김예건
+    // 전북 II(K3, 2026-03~)는 B팀이라 싣지 않는다(다른 선수에도 B팀 항목 없음). 출처: FotMob 이력.
+    career: [
+      { year:'2026–',    team:'Crvena Zvezda',    league:'세르비아 SuperLiga', flag:'🇷🇸' },
+      { year:'2026',     team:'전북 현대 모터스',   league:'K리그1',            flag:'🇰🇷' },
     ],
   },
   38: { // 정상빈
@@ -12855,6 +12864,8 @@ function App() {
       'UEFA Champions League': { name: '챔피언스리그', icon: '🏆' },
       'UEFA Europa League': { name: '유로파리그', icon: '🏆' },
       'UEFA Conference League': { name: '컨퍼런스리그', icon: '🏆' },
+      'UEFA Europa Conference League': { name: '컨퍼런스리그', icon: '🏆' },   // AF 리그 848 의 실제 이름
+      'K League 1': { name: 'K리그1', icon: '🇰🇷' },
       'UEFA Super Cup': { name: 'UEFA 슈퍼컵', icon: '🏆' },
       'FA Cup': { name: 'FA컵', icon: '🏆' },
       'EFL Cup': { name: 'EFL컵', icon: '🏆' },
@@ -12929,6 +12940,9 @@ function App() {
           const NATIONAL_TEAM_NAMES = new Set(['south korea', 'korea republic', 'korea']);
           const clubStats = stats.filter(s => {
             const teamName = (s.team?.name || '').toLowerCase();
+            // afStatsTeamId 가 있는 선수는 그 팀 기록만 센다(이적 직후 같은 시즌 번호에 이전 소속
+            // 기록이 섞이는 경우 — 김예건: 2026 시즌에 전북 K리그1 8경기가 같이 온다). 없으면 종전대로 전 클럽 합산.
+            if (p.afStatsTeamId && s.team?.id !== p.afStatsTeamId) return false;
             return !NATIONAL_TEAM_NAMES.has(teamName);
           });
           if (clubStats.length === 0) {
