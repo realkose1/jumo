@@ -45,9 +45,20 @@ sed -i '' "s/CURRENT_PROJECT_VERSION = $CUR;/CURRENT_PROJECT_VERSION = $NEXT;/g"
 echo "   빌드 번호 $CUR → $NEXT"
 
 echo "▶ 3/4 아카이브 (Release, 자동 서명)"
-xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+mkdir -p build
+# 출력은 build/archive.log 에 남긴다(이슈어 ID는 가려서 저장). 실패하면 오류 줄과 로그 끝을 보여 준다.
+set -o pipefail
+if ! xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
   -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
-  -allowProvisioningUpdates clean archive >/dev/null
+  -allowProvisioningUpdates "${AUTH_ARGS[@]}" clean archive 2>&1 \
+  | sed "s/${ASC_ISSUER_ID:-@@none@@}/<issuer>/g" >build/archive.log; then
+  echo "❌ 아카이브 실패 — 오류 줄 (전체 로그: build/archive.log)"
+  grep 'error:' build/archive.log | sort -u | head -30
+  echo "--- 로그 끝 40줄 ---"
+  tail -40 build/archive.log
+  exit 1
+fi
+set +o pipefail
 echo "   아카이브 완료"
 
 echo "▶ 4/4 TestFlight 업로드"
