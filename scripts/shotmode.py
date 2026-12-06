@@ -82,6 +82,8 @@ const SHOT_PLAYER = {
   '양민혁': ['양민준', 'Yang Min-jun'],    '이태석': ['이태현', 'Lee Tae-hyun'],
   '김민수': ['김민호', 'Kim Min-ho'],      '김예건': ['김예준', 'Kim Ye-jun'],
   '송성문': ['송성우', 'Song Sung-woo'],
+  '송민규': ['송민우', 'Song Min-woo'],
+  '정상빈': ['정상우', 'Jeong Sang-woo'],
 };
 const shotPlayerName = (n) => (SHOT_PLAYER[n] || [n])[0];
 // 실사 대신 쓰는 플랫 일러스트 아바타 — 팀 컬러 유니폼 + 헤어 4종 + 피부톤 3종을

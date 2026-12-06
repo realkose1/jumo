@@ -1005,6 +1005,15 @@ const KOREAN_PLAYERS = {
   'FK Crvena Zvezda': { name: '김예건', nameEn: 'Kim Ye-geon', number: 19, position: '미드필더' },
   'Crvena zvezda': { name: '김예건', nameEn: 'Kim Ye-geon', number: 19, position: '미드필더' },
   'Red Star Belgrade': { name: '김예건', nameEn: 'Kim Ye-geon', number: 19, position: '미드필더' },
+  // 송민규 — CD Nacional (포르투갈 프리메이라리가, 2026-08 FC 서울에서 이적). 등번호는 ESPN·FotMob 확인값(#12).
+  'Nacional': { name: '송민규', nameEn: 'Song Min-kyu', number: 12, position: '공격수' },
+  'CD Nacional': { name: '송민규', nameEn: 'Song Min-kyu', number: 12, position: '공격수' },
+  'C.D. Nacional': { name: '송민규', nameEn: 'Song Min-kyu', number: 12, position: '공격수' },
+  // 정상빈 — St. Louis City SC (MLS), 2025-07 미네소타에서 이적. 등번호 77은 ESPN·FotMob·AF 공통 확인값.
+  // AF 팀명은 'St. Louis City', ESPN 은 'St. Louis CITY SC'. 이 팀에 다른 한국 선수는 없어 EXTRA 표는 안 쓴다.
+  'St. Louis City': { name: '정상빈', nameEn: 'Jeong Sang-bin', number: 77, position: '공격수' },
+  'St. Louis CITY SC': { name: '정상빈', nameEn: 'Jeong Sang-bin', number: 77, position: '공격수' },
+  'St. Louis City SC': { name: '정상빈', nameEn: 'Jeong Sang-bin', number: 77, position: '공격수' },
 };
 
 // KOREAN_PLAYERS는 팀명 → 선수 1명 구조라 같은 팀에 한국 선수가 둘 이상이면
@@ -1351,6 +1360,8 @@ const TEAM_SHORT = {
   'Rapid Wien': 'Rapid', 'Sturm Graz': 'Sturm',
   'Sporting CP': 'Sporting', 'Vitoria Guimaraes': 'Guimarães',
   'Fenerbahçe': 'Fener', 'Erzurumspor FK': 'Erzurumspor',
+  'Nacional': 'Nacional', 'C.D. Nacional': 'Nacional', 'CD Nacional': 'Nacional',
+  'St. Louis City': 'St. Louis', 'St. Louis CITY SC': 'St. Louis', 'St. Louis City SC': 'St. Louis',
   'Midtjylland': 'Midtjylland', 'Copenhagen': 'Copenhagen',
   'Heart of Midlothian': 'Hearts', 'Hibernian': 'Hibs',
   'Dundee United': 'Dundee Utd', 'ST Mirren': 'St Mirren',
@@ -2553,8 +2564,12 @@ const ALL_PLAYERS = [
   { id: 33, name: '이태석',  nameEn: 'Lee Tae-seok',   number: 17, sport: '축구',   team: 'Austria Wien',league: '오스트리아 BL',position: '풀백',    nation: '🇰🇷', goals: 0, assists: 0, matches: 0, rating: 0, startRate: 75, age: 24, birth: '2002.07.28', height: '177cm', espnLeague: 'aut.1', espnId: 297270, espnTeamId: 1382, apiFootballId: 237220, fotmobId: 1107251, addedAt: '2026-08-15' },
   { id: 34, name: '송성문',  nameEn: 'Sung-Mun Song',  number: 24,  sport: '야구',   team: 'Padres',     league: 'MLB',        position: '내야수',   nation: '🇰🇷', goals: 0, assists: 0, matches: 0, rating: 0, startRate: 40, age: 29, birth: '1996.08.29', height: '182cm', mlbId: 823550, addedAt: '2026-08-15' },
   { id: 35, name: '김민수',  nameEn: 'Kim Min-su',    number: 10, sport: '축구',   team: 'Rangers',    league: 'SPFL',       position: '공격수',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 60, age: 20, birth: '2006.01.19', height: '177cm', espnLeague: 'sco.1', espnId: 388617, espnTeamId: 257, apiFootballId: 397941, fotmobId: 1684578, addedAt: '2026-08-25' },
-  // 김예건 — 제공사(AF·ESPN)에 아직 미등록. 등록되면 apiFootballId/espnId 를 채운다.
-  { id: 36, name: '김예건',  nameEn: 'Kim Ye-geon',    number: 19, sport: '축구',   team: 'Crvena Zvezda', league: 'Serbian SuperLiga', position: '미드필더', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 40, age: 18, espnLeague: 'srb.1', fotmobId: 1988738, addedAt: '2026-08-29' },
+  // 김예건 — API-Football 에 등록됨(2026-12-03 확인: 선수 606918, 즈베즈다 팀 598). ESPN 은 세르비아
+  // 리그를 아예 안 다뤄(srb.1 없음) espnLeague/espnId 를 두지 않는다. 생년월일·신장은 FotMob.
+  // afStatsTeamId: 시즌 스탯을 이 AF 팀 기록만으로 센다(사용자 결정 — 이적 전 전북 K리그1 기록 제외).
+  { id: 36, name: '김예건',  nameEn: 'Kim Ye-geon',    number: 19, sport: '축구',   team: 'Crvena Zvezda', league: 'Serbian SuperLiga', position: '미드필더', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 40, age: 18, birth: '2008.08.07', height: '168cm', apiFootballId: 606918, afStatsTeamId: 598, fotmobId: 1988738, addedAt: '2026-08-29' },
+  { id: 37, name: '송민규',  nameEn: 'Song Min-kyu',   number: 12, sport: '축구',   team: 'Nacional',   league: 'Primeira Liga', position: '공격수', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 80, age: 27, birth: '1999.09.12', height: '180cm', espnLeague: 'por.1', espnId: 316511, espnTeamId: 3472, apiFootballId: 34598, fotmobId: 927102, addedAt: '2026-11-28' },
+  { id: 38, name: '정상빈',  nameEn: 'Jeong Sang-bin', number: 77, sport: '축구',   team: 'St. Louis',  league: 'MLS',        position: '공격수',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 70, age: 24, birth: '2002.04.01', height: '175cm', espnLeague: 'usa.1', espnId: 297256, espnTeamId: 21812, apiFootballId: 237047, fotmobId: 1109166, addedAt: '2026-12-03' },
 ];
 const PLAYERS = ALL_PLAYERS.slice(0, 5);
 
@@ -2783,6 +2798,30 @@ const PLAYER_EXTRA = {
     career: [
       { year:'2025–',    team:'Austria Wien', league:'오스트리아 BL', flag:'🇦🇹' },
       { year:'2021–24',  team:'FC 서울',       league:'K리그1',       flag:'🇰🇷' },
+    ],
+  },
+  37: { // 송민규
+    career: [
+      { year:'2026–',    team:'CD Nacional',    league:'포르투갈 1부', flag:'🇵🇹' },
+      { year:'2026',     team:'FC 서울',         league:'K리그1',      flag:'🇰🇷' },
+      { year:'2021–25',  team:'전북 현대 모터스', league:'K리그1',      flag:'🇰🇷' },
+      { year:'2018–21',  team:'포항 스틸러스',    league:'K리그1',      flag:'🇰🇷' },
+    ],
+  },
+  36: { // 김예건
+    // 전북 II(K3, 2026-03~)는 B팀이라 싣지 않는다(다른 선수에도 B팀 항목 없음). 출처: FotMob 이력.
+    career: [
+      { year:'2026–',    team:'Crvena Zvezda',    league:'세르비아 SuperLiga', flag:'🇷🇸' },
+      { year:'2026',     team:'전북 현대 모터스',   league:'K리그1',            flag:'🇰🇷' },
+    ],
+  },
+  38: { // 정상빈
+    career: [
+      { year:'2025–',    team:'St. Louis City',  league:'MLS',         flag:'🇺🇸' },
+      { year:'2023–25',  team:'Minnesota United',league:'MLS',         flag:'🇺🇸' },
+      { year:'2022–23',  team:'Grasshopper (임대)', league:'스위스 SL',  flag:'🇨🇭' },
+      { year:'2022–23',  team:'Wolverhampton',   league:'EPL',         flag:'🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
+      { year:'2020–22',  team:'수원 삼성 블루윙즈', league:'K리그1',      flag:'🇰🇷' },
     ],
   },
   34: { // 송성문
@@ -3062,7 +3101,7 @@ function TeamBadge({ code, size=36, logo }) {
 
 function PlayerPhoto({ player, style={}, tint='var(--bg)', objectPosition='50% 50%' }) {
   const num = player.number;
-  const imageMap = { '손흥민': 'heungmin.png', '이강인': 'kangin.png', '김민재': 'minjae.png', '조규성': 'guesung.png', '황희찬': 'heechan.png', '황인범': 'inbeom.png', '김하성': 'haseong.png', '이정후': 'junghoo.png', '김혜성': 'hyeseong.png', '오현규': 'hyungyu.png', '양현준': 'hyunjun.png', '백승호': 'seungho.png', '배준호': 'junho.png', '엄지성': 'jisung.png', '설영우': 'youngwoo.png', '이한범': 'hanbeom.png', '이재성': 'jaesung.png', '홍현석': 'hyunseok.png', '정우영': 'wooyeong.png', '카스트로프': 'castrop.png', '박승수': 'seungsoo.png', '김지수': 'jisoo.png', '양민혁': 'minhyeok.png', '이태석': 'taeseok.png', '김민수': 'minsu.png', '김예건': 'yegeon.png', '송성문': 'songsm.png' };
+  const imageMap = { '손흥민': 'heungmin.png', '이강인': 'kangin.png', '김민재': 'minjae.png', '조규성': 'guesung.png', '황희찬': 'heechan.png', '황인범': 'inbeom.png', '김하성': 'haseong.png', '이정후': 'junghoo.png', '김혜성': 'hyeseong.png', '오현규': 'hyungyu.png', '양현준': 'hyunjun.png', '백승호': 'seungho.png', '배준호': 'junho.png', '엄지성': 'jisung.png', '설영우': 'youngwoo.png', '이한범': 'hanbeom.png', '이재성': 'jaesung.png', '홍현석': 'hyunseok.png', '정우영': 'wooyeong.png', '카스트로프': 'castrop.png', '박승수': 'seungsoo.png', '김지수': 'jisoo.png', '양민혁': 'minhyeok.png', '이태석': 'taeseok.png', '김민수': 'minsu.png', '김예건': 'yegeon.png', '송성문': 'songsm.png', '송민규': 'minkyu.png', '정상빈': 'sangbin.png' };
   // 전원 동일 규격 헤드샷(얼굴+어깨)이라 별도 확대 보정이 필요 없다.
   const zoom = null;
   const imagePath = imageMap[player.name] ? `image/${imageMap[player.name]}` : null;
@@ -4020,6 +4059,9 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
   }, [followed, playerOrder]);
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+  // 끝난 경기의 '오늘 결과'는 자정이 아니라 킥오프 12시간 안까지 본다. 23:30 에 시작해 새벽 1시에
+  // 끝난 경기는 날짜로는 어제라, 끝나자마자 홈 어디에도 안 보였다(제보: 사우디전). 낮에는 오늘 0시와 같다.
+  const resultsSince = new Date(Math.min(startOfToday.getTime(), now.getTime() - 12 * 3600e3));
   const twelveHoursLater = new Date(now.getTime() + 12 * 60 * 60 * 1000);
   // 예정 경기를 12시간으로만 자르면, 오전에 켰을 때 그날 밤 경기가 통째로 사라진다
   // (제보: 오전 9시 — 20:30 경기 하나만 남고 22:30 이후가 전부 빠짐).
@@ -4079,9 +4121,9 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
       if (m.live || m.time === 'LIVE') return true;
       const matchDate = new Date(m.fullDate);
       const isFinished = isFinalStatus(m.status);
-      const isToday = matchDate >= startOfToday && matchDate <= endOfToday;
+      const isTodayResult = matchDate >= resultsSince && matchDate <= endOfToday;
       const isUpcoming = matchDate > now && matchDate <= upcomingHorizon;
-      return (isFinished && isToday) || isUpcoming;
+      return (isFinished && isTodayResult) || isUpcoming;
     })
     .sort((a, b) => new Date(a.fullDate) - new Date(b.fullDate));
 
@@ -4292,7 +4334,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
       case 4: { // Finished match — 오늘 밖(48h 내 긍정 결과)이면 언제 경기인지 밝힌다.
         const d = new Date(m.fullDate);
         const dayDiff = Math.floor((startOfToday - d) / 86400000) + 1;
-        const when = d >= startOfToday ? '경기 종료' : dayDiff <= 1 ? '어제 경기' : `${d.getMonth() + 1}.${d.getDate()} 경기`;
+        const when = d >= resultsSince ? '경기 종료' : dayDiff <= 1 ? '어제 경기' : `${d.getMonth() + 1}.${d.getDate()} 경기`;
         return { status: when, main: '', sub: '' };
       }
       case 5: // Upcoming
@@ -4379,7 +4421,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
   const finishedHeadline = isFinishedHighlight ? buildFinishedHeadline(highlightMatch) : null;
 
   // landscape image map: Korean name → filename in image/landscape/
-  const LANDSCAPE_MAP = { '손흥민': 'heungmin.jpg', '이강인': 'kangin.jpg', '김민재': 'minjae.jpg', '황희찬': 'heechan.jpg', '황인범': 'inbeom.jpg', '조규성': 'guesung.jpg', '이한범': 'hanbeom.jpg', '오현규': 'hyungyu.jpg', '양현준': 'hyunjun.jpg', '백승호': 'seungho.jpg', '배준호': 'junho.jpg', '엄지성': 'jisung.jpg', '설영우': 'youngwoo.jpg', '김하성': 'haseong.jpg', '이정후': 'junghoo.jpg', '김혜성': 'hyeseong.jpg', '이재성': 'jaesung.jpg', '홍현석': 'hyunseok.jpg', '정우영': 'wooyeong.jpg', '카스트로프': 'castrop.jpg', '박승수': 'seungsoo.jpg', '김지수': 'jisoo.jpg', '양민혁': 'minhyeok.jpg', '이태석': 'taeseok.jpg', '김민수': 'minsu.jpg', '김예건': 'yegeon.jpg', '송성문': 'songsm.jpg' };
+  const LANDSCAPE_MAP = { '손흥민': 'heungmin.jpg', '이강인': 'kangin.jpg', '김민재': 'minjae.jpg', '황희찬': 'heechan.jpg', '황인범': 'inbeom.jpg', '조규성': 'guesung.jpg', '이한범': 'hanbeom.jpg', '오현규': 'hyungyu.jpg', '양현준': 'hyunjun.jpg', '백승호': 'seungho.jpg', '배준호': 'junho.jpg', '엄지성': 'jisung.jpg', '설영우': 'youngwoo.jpg', '김하성': 'haseong.jpg', '이정후': 'junghoo.jpg', '김혜성': 'hyeseong.jpg', '이재성': 'jaesung.jpg', '홍현석': 'hyunseok.jpg', '정우영': 'wooyeong.jpg', '카스트로프': 'castrop.jpg', '박승수': 'seungsoo.jpg', '김지수': 'jisoo.jpg', '양민혁': 'minhyeok.jpg', '이태석': 'taeseok.jpg', '김민수': 'minsu.jpg', '김예건': 'yegeon.jpg', '송성문': 'songsm.jpg', '송민규': 'minkyu.jpg', '정상빈': 'sangbin.jpg' };
   const heroRepName = heroRepOf(highlightMatch)?.name;
   // 대표팀 경기(A대표팀·U-23)면 소속팀 크레스트 대신 태극 배경/칩을 쓴다.
   const heroIsNational = !!heroRepOf(highlightMatch)?.isTeam;
@@ -4574,7 +4616,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
         return (
           <div onClick={() => onMatch(highlightMatch)} style={{ position:'relative', height:260, overflow:'hidden', cursor:'pointer', background:'#111' }}>
             {(hlBgImg && !heroIsNational)
-              ? <img key={hlBgImg} src={hlBgImg} alt="" style={{ position:'absolute', top:0, left:0, bottom:0, width:'113%', height:'100%', objectFit:'cover', objectPosition:'left 20%', animation:'fadeIn 0.7s ease' }}/>
+              ? <img key={hlBgImg} src={hlBgImg} alt="" onError={() => setHlBgImg(null)} style={{ position:'absolute', top:0, left:0, bottom:0, width:'113%', height:'100%', objectFit:'cover', objectPosition:'left 20%', animation:'fadeIn 0.7s ease' }}/>
               : heroIsNational
               ? <NationalHeroBackdrop/>
               : <div style={{ position:'absolute', inset:0, background:'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)' }}>
@@ -4596,7 +4638,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
                 <span style={{ fontSize:11, fontWeight:700, color:'rgba(255,255,255,0.7)', letterSpacing:1.5 }}>{(() => {
                   // 오늘 밖(48h 내 긍정 결과)의 경기는 언제 것인지 밝힌다.
                   const d = new Date(highlightMatch.fullDate);
-                  if (!highlightMatch.fullDate || d >= startOfToday) return '경기 종료';
+                  if (!highlightMatch.fullDate || d >= resultsSince) return '경기 종료';
                   const dayDiff = Math.floor((startOfToday - d) / 86400000) + 1;
                   return dayDiff <= 1 ? '어제 경기 종료' : `${d.getMonth() + 1}.${d.getDate()} 경기 종료`;
                 })()}</span>
@@ -4615,7 +4657,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
       <div onClick={() => highlightMatch && onMatch(highlightMatch)} style={{ position:'relative', height:260, overflow:'hidden', marginBottom:0, background:'#111', cursor: highlightMatch ? 'pointer' : 'default' }}>
         {/* Background */}
         {(hlBgImg && !heroIsNational)
-          ? <img key={hlBgImg} src={hlBgImg} alt="" style={{ position:'absolute', top:0, left:0, bottom:0, width:'113%', height:'100%', objectFit:'cover', objectPosition:'left 20%', animation:'fadeIn 0.7s ease' }}/>
+          ? <img key={hlBgImg} src={hlBgImg} alt="" onError={() => setHlBgImg(null)} style={{ position:'absolute', top:0, left:0, bottom:0, width:'113%', height:'100%', objectFit:'cover', objectPosition:'left 20%', animation:'fadeIn 0.7s ease' }}/>
           : heroIsNational
           ? <NationalHeroBackdrop/>
           : <div style={{ position:'absolute', inset:0, background:'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)' }}>
@@ -4734,7 +4776,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
           const today = pickMatches(m => {
             if (!isFinalStatus(m.status)) return false;
             const d = new Date(m.fullDate);
-            return d >= startOfToday && d <= endOfToday;
+            return d >= resultsSince && d <= endOfToday;
           });
           if (today.length) return today;
 
@@ -4764,7 +4806,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
         const finishedToday = remaining.length ? pickMatches(m => {
           if (!isFinalStatus(m.status)) return false;
           const d = new Date(m.fullDate);
-          return d >= startOfToday && d <= endOfToday;
+          return d >= resultsSince && d <= endOfToday;
         }) : [];
         // 진행 중인 경기만 맨 위로 올리고, 나머지는 날짜별 묶음(오늘/내일/…)에
         // 시간순으로 넣는다. 끝난 경기도 '오늘' 안에 함께 둔다 — 따로 '오늘 끝난
@@ -4782,10 +4824,14 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
         const todayStr = now.toDateString();
         const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
         const tomorrowStr = tomorrow.toDateString();
+        // 자정을 넘겨 끝난 경기(resultsSince)는 '어제' 머리글로 묶인다
+        const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
+        const yesterdayStr = yesterday.toDateString();
         const getDateLabel = d => {
           const s = new Date(d).toDateString();
           if (s === todayStr) return '오늘';
           if (s === tomorrowStr) return '내일';
+          if (s === yesterdayStr) return '어제';
           const dd = new Date(d);
           return `${dd.getMonth()+1}/${dd.getDate()}`;
         };
@@ -5161,8 +5207,19 @@ const JumakCtx = React.createContext(null);
 
 // 라이브 중이거나 킥오프 60분 전부터면 입장을 열어 준다.
 const JUMAK_SOON_MS = 60 * 60 * 1000;
+// 주막에는 1군 경기만: 21세 이하·유스·2군(리저브, 'II', 'B' 팀, Jong) 팀이 낀 경기와 유스 리그는 입구를 열지 않는다.
+// 대표팀 경기(아시안게임 U-23 등)는 예외. api/cheer-feed.js 의 SECOND_TEAM_RE·YOUTH_LEAGUE_RE 와 같은 식이다 — 고치면 같이 고친다.
+const JUMAK_SECOND_TEAM_RE = /(?:^|[\s(])(?:u-?\d{2}|sub-?\d{2}|youth|juniors?|academy|reserves?|primavera)(?=$|[\s)])|\s(?:ii|b)$|^jong\s|\scastilla$|\satl[eè]tic$/i;
+const JUMAK_YOUTH_LEAGUE_RE = /(?:^|[\s(])(?:u-?\d{2}|youth|primavera|reserves?)(?=$|[\s)])|premier league (?:2|cup|international cup)|development league/i;
+function jumakSecondTeam(m) {
+  const kps = (m.koreanPlayers || [m.koreanPlayer]).filter(Boolean);
+  if (kps.some(k => k.isTeam)) return false;   // 대표팀 경기
+  return [m.home?.name, m.away?.name].some(n => JUMAK_SECOND_TEAM_RE.test(String(n || '').trim()))
+    || JUMAK_YOUTH_LEAGUE_RE.test(String(m.competition || ''));
+}
 function jumakPhase(m, nowMs) {
   if (!m || isFinalStatus(m.status) || /POSTPONED|CANCEL/i.test(m.status || '')) return null;
+  if (jumakSecondTeam(m)) return null;
   if (m.live || m.time === 'LIVE') return 'live';
   const t = m.fullDate ? new Date(m.fullDate).getTime() : NaN;
   if (!Number.isFinite(t)) return null;
@@ -5237,6 +5294,22 @@ function JumakChevron() {
 }
 // 홈 '오늘의 경기' 캐러셀 바로 아래 배너. matches 는 캐러셀과 같은 풀(todayMatches).
 // 이름: "<선수> 응원 주막", 둘째 줄: "같이 응원해요 · 상대전 22:00 · 지금 N명".
+// 주막 이름: 지금 보는 경기에 따라. 국가대표 경기면 '국가대표 응원 주막', 해외 소속팀 축구면 '해외 축구 응원 주막',
+// 메이저리그면 '해외 야구 응원 주막', 섞이면 넓은 이름. 주막 간판(cheer-src/web/src/cheer/roomName.ts roomTitleFor)과 같은 규칙이다.
+function jumakTitle(ms) {
+  const kinds = new Set((ms || []).filter(Boolean).map((m) => {
+    if (/⚾/.test(m.sport || '')) return 'baseball';
+    const kps = (m.koreanPlayers || [m.koreanPlayer]).filter(Boolean);
+    return kps.some((k) => k.isTeam) ? 'national' : 'club';
+  }));
+  if (kinds.size <= 1) {
+    const only = [...kinds][0];
+    return only === 'national' ? '국가대표 응원 주막' : only === 'baseball' ? '해외 야구 응원 주막' : '해외 축구 응원 주막';
+  }
+  if (!kinds.has('baseball')) return '축구 응원 주막';
+  if (!kinds.has('national')) return '해외 스포츠 응원 주막';
+  return '응원 주막';
+}
 function JumakHomeBanner({ matches, now }) {
   const sw = useJumakSwitch();
   const ctx = React.useContext(JumakCtx);
@@ -5245,8 +5318,8 @@ function JumakHomeBanner({ matches, now }) {
   // 경기가 겹치면 주막을 나누지 않고 하나로: 이름은 열린 경기들의 선수를 모두, 둘째 줄은 경기 수
   const open = jumakOpenMatches(matches, now.getTime());
   const who = open.all.length > 1 ? jumakWhoAll(open.all) : jumakWho(pick.m);
-  // 간판과 같은 이름. 선수 이름은 붙이지 않는다
-  const title = '해외 축구 응원 주막';
+  // 간판과 같은 이름(보는 경기에 따라 국가대표·해외 축구·해외 야구). 선수 이름은 붙이지 않는다
+  const title = jumakTitle(open.all.length ? open.all : [pick.m]);
   const line = open.all.length > 1
     ? (open.live.length > 0 ? `${open.all.length}경기 함께 보는 중` : `${open.all.length}경기 곧 시작`)
     : jumakMatchLine(pick.m, pick.phase);
@@ -5305,7 +5378,8 @@ function JumakRoomFrame({ matchId, label, onClose, animate }) {
   const closeRef = React.useRef(onClose);
   closeRef.current = onClose;
   const failedRef = React.useRef(false);   // 페이지가 직접 error 를 알렸다(늦은 ready 로 되살리지 않는다)
-  const title = '해외 축구 응원 주막';
+  // 어느 경기로 들어가든 같은 주막이고, 간판 이름(국가대표·해외 축구 등)은 주막 안에서 정해진다
+  const title = '응원 주막';
   React.useEffect(() => {
     let origin = '';
     try { origin = new URL(src).origin; } catch {}
@@ -5800,7 +5874,7 @@ function applyLiveToStandings(rows, fixtures, leagueId, season, fetchedAt) {
   }
   // prevRank 를 여기서 스냅샷 순위로 고정해 둔다 — 재정렬 후 rank 와 비교해 ▲▼ 를 낸다.
   const byId = new Map(rows.map(r => [r.id, {
-    ...r, prevRank: r.rank, live: false, recent: false, liveScore: null, oppName: null,
+    ...r, prevRank: r.rank, live: false, recent: false, liveScore: null, oppName: null, liveOutcome: null,
   }]));
   let liveCount = 0, recentCount = 0;
 
@@ -5838,6 +5912,8 @@ function applyLiveToStandings(rows, fixtures, leagueId, season, fetchedAt) {
       row.recent = row.recent || (!isLive && isFinal);
       row.liveScore = scoreStr;
       row.oppName = oppName;
+      // 진행 중 경기의 지금 형세 — 순위표에 색 점 하나로만 보여 준다(W 이기는 중·D 비기는 중·L 지는 중)
+      if (isLive) row.liveOutcome = gf > ga ? 'W' : gf === ga ? 'D' : 'L';
     };
     if (homeRow) bump(homeRow, hs, as, awayRow?.name || fx.teams?.away?.name || '');
     if (awayRow) bump(awayRow, as, hs, homeRow?.name || fx.teams?.home?.name || '');
@@ -6232,7 +6308,7 @@ function TeamScreen({ team, onBack, onMatch, onPlayer, liveApiMatches = [] }) {
             <React.Fragment>
               {(liveCount > 0 || recentCount > 0) && (
                 <div style={{ padding:'0 4px 8px', fontSize:11, fontWeight:600, color:'var(--text4)' }}>
-                  {liveCount > 0 ? '🔴 진행 중 경기 반영 · 잠정 순위' : '최근 결과 반영 · 잠정 순위'}
+                  {liveCount > 0 ? '진행 중 경기 반영 · 잠정 순위' : '최근 결과 반영 · 잠정 순위'}
                 </div>
               )}
               <div style={card}>
@@ -6247,18 +6323,18 @@ function TeamScreen({ team, onBack, onMatch, onPlayer, liveApiMatches = [] }) {
               {displayRows.map((r, i) => {
                 const me = r.id === teamId;
                 // prevRank 는 오버레이가 있을 때만 실려 온다 — 재정렬로 순위가
-                // 바뀐 행에만 ▲▼ 를 보여준다.
+                // 바뀐 행에만 ▲▼ 를 보여준다. 몇 계단인지는 쓰지 않고 오르내림 화살표만(제보)
                 const delta = (r.prevRank != null && r.rank !== r.prevRank) ? r.prevRank - r.rank : 0;
                 return (
                   <div key={r.id || i} style={{ display:'flex', alignItems:'center', gap:8, padding:'9px 12px',
                     borderBottom: i === displayRows.length - 1 ? 'none' : '0.5px solid var(--border)',
                     background: me ? 'rgba(245,196,0,0.10)' : 'transparent' }}>
                     <span style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:2, width:32, flexShrink:0 }}>
-                      {r.live && <span aria-hidden style={{ width:5, height:5, borderRadius:'50%', background:'#ff3b30', flexShrink:0 }}/>}
                       <span style={{ ...NUM, fontSize:11, fontWeight:700, color: me ? 'var(--acc)' : 'var(--text4)' }}>{r.rank}</span>
                       {delta !== 0 && (
-                        <span style={{ ...NUM, fontSize:9, fontWeight:700, color: delta > 0 ? '#2ecc71' : '#ff3b30' }}>
-                          {delta > 0 ? `▲${delta}` : `▼${-delta}`}
+                        <span role="img" aria-label={delta > 0 ? '순위 오름' : '순위 내림'}
+                          style={{ ...NUM, fontSize:9, fontWeight:700, color: delta > 0 ? '#2ecc71' : '#ff3b30' }}>
+                          {delta > 0 ? '▲' : '▼'}
                         </span>
                       )}
                     </span>
@@ -6266,12 +6342,13 @@ function TeamScreen({ team, onBack, onMatch, onPlayer, liveApiMatches = [] }) {
                       <TeamBadge code={(r.name || '').slice(0, 3).toUpperCase()} size={16} logo={r.logo}/>
                       <div style={{ flex:1, minWidth:0 }}>
                         <div style={{ fontSize:12, fontWeight: me ? 700 : 600, color: me ? 'var(--acc)' : 'var(--text)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{r.name}</div>
-                        {(r.live || r.recent) && (
-                          <div style={{ fontSize:10, color:'var(--text4)', marginTop:1, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
-                            vs {r.oppName} {r.liveScore}{r.live ? ' 진행 중' : ''}
-                          </div>
-                        )}
                       </div>
+                      {/* 진행 중인 팀은 상대·점수 글 대신 색 점 하나(초록 이기는 중·회색 비기는 중·빨강 지는 중) — 제보 */}
+                      {r.live && r.liveOutcome && (
+                        <span role="img" aria-label={`진행 중 · ${r.liveOutcome === 'W' ? '이기는 중' : r.liveOutcome === 'D' ? '비기는 중' : '지는 중'}`}
+                          style={{ width:7, height:7, borderRadius:'50%', flexShrink:0,
+                            background: r.liveOutcome === 'W' ? '#34c759' : r.liveOutcome === 'D' ? '#8e8e93' : '#ff3b30' }}/>
+                      )}
                     </div>
                     <span style={{ ...NUM, fontSize:11, color:'var(--text3)', width:22, textAlign:'center', flexShrink:0 }}>{r.played}</span>
                     <span style={{ ...NUM, fontSize:11, color:'var(--text3)', width:48, textAlign:'center', flexShrink:0 }}>{r.win}-{r.draw}-{r.lose}</span>
@@ -7571,6 +7648,16 @@ function LiveDetailScreen({ match, onBack, liveApiMatches = [], onPlayer, onTeam
   );
 }
 
+// 상세 히어로 배경. 가로 히어로(image/landscape)는 번들 자산이라 OTA 로 맵만 먼저
+// 나가면 옛 빌드엔 파일이 없다 — 깨진 이미지 대신 목록 헤드샷으로 되돌린다.
+function PlayerHeroBg({ player, file }) {
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => { setFailed(false); }, [file]);
+  return (file && !failed)
+    ? <img src={`image/landscape/${file}`} alt={player.name} onError={() => setFailed(true)} style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', objectPosition:'50% 25%' }}/>
+    : <PlayerPhoto player={player} style={{ position:'absolute', inset:0 }}/>;
+}
+
 // ─── SCREEN: PLAYER PROFILE ───────────────────────────────────
 function PlayerScreen({ player, onBack, onMatch, liveApiMatches = [], statsCache = {}, followedSet, onToggleFollow, muted = false, onToggleMute }) {
   const explain = React.useContext(ExplainCtx);
@@ -7722,11 +7809,8 @@ function PlayerScreen({ player, onBack, onMatch, liveApiMatches = [], statsCache
       {/* Hero */}
       <div style={{ position:'relative', height:320, overflow:'hidden' }}>
         {(() => {
-          const LANDSCAPE = { '손흥민': 'heungmin.jpg', '이강인': 'kangin.jpg', '김민재': 'minjae.jpg', '황희찬': 'heechan.jpg', '황인범': 'inbeom.jpg', '조규성': 'guesung.jpg', '이한범': 'hanbeom.jpg', '오현규': 'hyungyu.jpg', '양현준': 'hyunjun.jpg', '백승호': 'seungho.jpg', '배준호': 'junho.jpg', '엄지성': 'jisung.jpg', '설영우': 'youngwoo.jpg', '김하성': 'haseong.jpg', '이정후': 'junghoo.jpg', '김혜성': 'hyeseong.jpg', '이재성': 'jaesung.jpg', '홍현석': 'hyunseok.jpg', '정우영': 'wooyeong.jpg', '카스트로프': 'castrop.jpg', '박승수': 'seungsoo.jpg', '김지수': 'jisoo.jpg', '양민혁': 'minhyeok.jpg', '이태석': 'taeseok.jpg', '김민수': 'minsu.jpg', '김예건': 'yegeon.jpg', '송성문': 'songsm.jpg' };
-          const file = LANDSCAPE[player.name];
-          return file
-            ? <img src={`image/landscape/${file}`} alt={player.name} style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', objectPosition:'50% 25%' }}/>
-            : <PlayerPhoto player={player} style={{ position:'absolute', inset:0 }}/>;
+          const LANDSCAPE = { '손흥민': 'heungmin.jpg', '이강인': 'kangin.jpg', '김민재': 'minjae.jpg', '황희찬': 'heechan.jpg', '황인범': 'inbeom.jpg', '조규성': 'guesung.jpg', '이한범': 'hanbeom.jpg', '오현규': 'hyungyu.jpg', '양현준': 'hyunjun.jpg', '백승호': 'seungho.jpg', '배준호': 'junho.jpg', '엄지성': 'jisung.jpg', '설영우': 'youngwoo.jpg', '김하성': 'haseong.jpg', '이정후': 'junghoo.jpg', '김혜성': 'hyeseong.jpg', '이재성': 'jaesung.jpg', '홍현석': 'hyunseok.jpg', '정우영': 'wooyeong.jpg', '카스트로프': 'castrop.jpg', '박승수': 'seungsoo.jpg', '김지수': 'jisoo.jpg', '양민혁': 'minhyeok.jpg', '이태석': 'taeseok.jpg', '김민수': 'minsu.jpg', '김예건': 'yegeon.jpg', '송성문': 'songsm.jpg', '송민규': 'minkyu.jpg', '정상빈': 'sangbin.jpg' };
+          return <PlayerHeroBg player={player} file={LANDSCAPE[player.name]}/>;
         })()}
         <div style={{ position:'absolute', inset:0, background:'linear-gradient(to bottom, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.05) 18%, rgba(0,0,0,0) 46%, rgba(0,0,0,0.45) 76%, var(--bg) 100%)' }}/>
         <div style={{ position:'absolute', top:12, left:20, right:20, display:'flex', justifyContent:'space-between', alignItems:'center' }}>
@@ -8581,6 +8665,8 @@ function PlayersScreen({ onPlayer, onAdd, onToggleFollow, onTabBarScroll, follow
     '김하성':'https://a.espncdn.com/i/teamlogos/mlb/500/pit.png',
     '이정후':'https://a.espncdn.com/i/teamlogos/mlb/500/sf.png',
     '김혜성':'https://a.espncdn.com/i/teamlogos/mlb/500/lad.png',
+    '송민규':'https://a.espncdn.com/i/teamlogos/soccer/500/3472.png',
+    '정상빈':'https://a.espncdn.com/i/teamlogos/soccer/500/21812.png',
   };
   // Build a map: player name → team logo URL.
   // Prefer API-Football logos (media.api-sports.io) from live/recent matches —
@@ -8969,7 +9055,7 @@ const NEWS_PLAYER_IMG = {
   '양현준': 'image/hyunjun.png',
   '이재성': 'image/jaesung.png', '홍현석': 'image/hyunseok.png', '정우영': 'image/wooyeong.png',
   '카스트로프': 'image/castrop.png', '박승수': 'image/seungsoo.png', '김지수': 'image/jisoo.png',
-  '양민혁': 'image/minhyeok.png', '이태석': 'image/taeseok.png', '김민수': 'image/minsu.png', '김예건': 'image/yegeon.png', '송성문': 'image/songsm.png',
+  '양민혁': 'image/minhyeok.png', '이태석': 'image/taeseok.png', '김민수': 'image/minsu.png', '김예건': 'image/yegeon.png', '송성문': 'image/songsm.png', '송민규': 'image/minkyu.png', '정상빈': 'image/sangbin.png',
   '백승호': 'image/seungho.png',
   '배준호': 'image/junho.png',
   '엄지성': 'image/jisung.png',
@@ -10028,7 +10114,7 @@ function NewsScreen({ sportFeeds, scrollTopKey = 0, followedNames, onTabBarScrol
       // 추적 선수가 제목에 나오거나(친정팀 복귀·임대 등), 대표팀(모레노호·A매치) 기사일 때만.
       if (item.domestic === 'soccer') {
         const t = item.title || '';
-        const TRACKED_SOCCER = ['손흥민','이강인','김민재','황희찬','황인범','조규성','이한범','오현규','양현준','백승호','배준호','엄지성','설영우','이재성','홍현석','정우영','카스트로프','박승수','김지수','양민혁','이태석','김민수','김예건'];
+        const TRACKED_SOCCER = ['손흥민','이강인','김민재','황희찬','황인범','조규성','이한범','오현규','양현준','백승호','배준호','엄지성','설영우','이재성','홍현석','정우영','카스트로프','박승수','김지수','양민혁','이태석','김민수','김예건','송민규','정상빈'];
         const ourPlayer = TRACKED_SOCCER.some(n => t.includes(n));
         // K리그 표지가 있는 기사는 제목에 대표팀 말만 있어도 둔다('울산 ○○, 대표팀 발탁').
         const nationalWord = /대표팀|A매치|모레노|태극전사|국가대표(?! 출신)|우즈벡전|에콰도르전|우루과이전|베네수엘라전/.test(t);
@@ -12796,6 +12882,8 @@ function App() {
       'UEFA Champions League': { name: '챔피언스리그', icon: '🏆' },
       'UEFA Europa League': { name: '유로파리그', icon: '🏆' },
       'UEFA Conference League': { name: '컨퍼런스리그', icon: '🏆' },
+      'UEFA Europa Conference League': { name: '컨퍼런스리그', icon: '🏆' },   // AF 리그 848 의 실제 이름
+      'K League 1': { name: 'K리그1', icon: '🇰🇷' },
       'UEFA Super Cup': { name: 'UEFA 슈퍼컵', icon: '🏆' },
       'FA Cup': { name: 'FA컵', icon: '🏆' },
       'EFL Cup': { name: 'EFL컵', icon: '🏆' },
@@ -12870,6 +12958,9 @@ function App() {
           const NATIONAL_TEAM_NAMES = new Set(['south korea', 'korea republic', 'korea']);
           const clubStats = stats.filter(s => {
             const teamName = (s.team?.name || '').toLowerCase();
+            // afStatsTeamId 가 있는 선수는 그 팀 기록만 센다(이적 직후 같은 시즌 번호에 이전 소속
+            // 기록이 섞이는 경우 — 김예건: 2026 시즌에 전북 K리그1 8경기가 같이 온다). 없으면 종전대로 전 클럽 합산.
+            if (p.afStatsTeamId && s.team?.id !== p.afStatsTeamId) return false;
             return !NATIONAL_TEAM_NAMES.has(teamName);
           });
           if (clubStats.length === 0) {
@@ -13493,7 +13584,7 @@ function App() {
   // 팀 이름만으로 매칭하면 동명 구단에 걸린다 — 브라질 3부 'FC Porto'(id 25115)가
   // 황인범 경기로 홈에 떴다(2026-09-22 제보). 이름이 맞아도 API-Football 팀 id 를
   // 아는 구단이면 id 까지 같아야 우리 팀으로 본다(표는 push-cron PLAYERS 의 afTeamId).
-  const AF_TEAM_ID_BY_NAME = {"Los Angeles FC": 1616,"Atletico Madrid": 530,"Rangers": 257,"Glasgow Rangers": 257,"Atlético Madrid": 530,"Atletico de Madrid": 530,"Club Atletico de Madrid": 530,"Bayern Munich": 157,"Bayern München": 157,"FC Bayern München": 157,"FC Bayern": 157,"Schalke 04": 174,"FC Schalke 04": 174,"Schalke": 174,"Midtjylland": 397,"FC Midtjylland": 397,"FC Porto": 212,"Club Brugge": 569,"Club Brugge KV": 569,"Mainz": 164,"FSV Mainz 05": 164,"1. FSV Mainz 05": 164,"Union Berlin": 182,"1. FC Union Berlin": 182,"Borussia Mönchengladbach": 163,"Borussia Monchengladbach": 163,"Newcastle United U21": 7199,"Newcastle U21": 7199,"Brentford": 55,"Westerlo": 261,"KVC Westerlo": 261,"Austria Vienna": 601,"Austria Wien": 601,"Porto": 212,"Celtic": 247,"Celtic FC": 247,"Besiktas": 549,"Beşiktaş": 549,"Besiktas JK": 549,"Beşiktaş JK": 549,"Birmingham City": 54,"Birmingham": 54,"Stoke City": 75,"Stoke": 75,"Swansea City": 76,"Swansea": 76,"Augsburg": 170,"FC Augsburg": 170};
+  const AF_TEAM_ID_BY_NAME = {"Los Angeles FC": 1616,"Atletico Madrid": 530,"Rangers": 257,"Glasgow Rangers": 257,"Atlético Madrid": 530,"Atletico de Madrid": 530,"Club Atletico de Madrid": 530,"Bayern Munich": 157,"Bayern München": 157,"FC Bayern München": 157,"FC Bayern": 157,"Schalke 04": 174,"FC Schalke 04": 174,"Schalke": 174,"Midtjylland": 397,"FC Midtjylland": 397,"FC Porto": 212,"Club Brugge": 569,"Club Brugge KV": 569,"Mainz": 164,"FSV Mainz 05": 164,"1. FSV Mainz 05": 164,"Union Berlin": 182,"1. FC Union Berlin": 182,"Borussia Mönchengladbach": 163,"Borussia Monchengladbach": 163,"Newcastle United U21": 7199,"Newcastle U21": 7199,"Brentford": 55,"Westerlo": 261,"KVC Westerlo": 261,"Austria Vienna": 601,"Austria Wien": 601,"Porto": 212,"Celtic": 247,"Celtic FC": 247,"Besiktas": 549,"Beşiktaş": 549,"Besiktas JK": 549,"Beşiktaş JK": 549,"Birmingham City": 54,"Birmingham": 54,"Stoke City": 75,"Stoke": 75,"Swansea City": 76,"Swansea": 76,"Augsburg": 170,"FC Augsburg": 170,"Nacional": 225,"CD Nacional": 225,"C.D. Nacional": 225,"St. Louis City": 20787};
   const isOurTeam = (name, id) => {
     if (!name) return false;
     if (NATIONAL_TEAMS[name]) return true;
