@@ -1859,7 +1859,42 @@ function lpLineupKp(kp, f, live, fin) {
   return lu ? { ...kp, ...lu, unverified: false } : kp;
 }
 
-function lpSoccer(m, f, now) {
+// 시작 전 경기: 크론이 라인업 알림을 만들며 판정한 값(f.l — 's' 선발 · 'b' 벤치 · 'x' 명단 제외)이
+// 있으면 경기 전 값('출전 예상')을 상세가 내는 것과 같은 문구로 바꾼다. 상세가 이미 판정한 값은
+// 건드리지 않는다. lineupConfirmed 는 붙이지 않는다 — 상세가 센 값이라는 표시라서(lpFloor·알림).
+function lpPreLineupKp(kp, f) {
+  if (!kp || kp.isTeam || !f || !f.l || (kp.event !== '출전 예상' && kp.event !== CHECKING_EVENT && !isUnverifiedUnknown(kp))) return kp;
+  const afId = kp.apiFootballId ?? ALL_PLAYERS.find(p => p.name === kp.name)?.apiFootballId;
+  const r = afId != null ? f.l[afId] : null;
+  const event = r === 's' ? '선발 출전' : r === 'b' ? '벤치 대기' : r === 'x' ? '미출전' : null;
+  return event ? { ...kp, event, unverified: false } : kp;
+}
+// 경기 중에만 맞는 출전 문구 — 끝난 경기에 남아 있으면 아직 마감 전이다.
+const LP_LIVE_KP_EV = new Set(['선발 출전', '출전 중', '교체 출전 중', '교체 아웃', '벤치', '벤치 대기']);
+// 패치를 크론이 쓴 시각(ms). /api/live-patch 를 거친 패치는 at 이 '지금'이라 cat(크론 시각)을 먼저 본다.
+const lpCronAt = (patch) => (patch ? (Date.parse(patch.cat || patch.at) || patch.atMs || 0) : 0);
+// 진행 중 경기의 출전 상태는 앞으로만 간다(시작 → 교체 투입 → 교체 아웃). 목록이 패치보다 한참
+// 낡았을 때(LP_ADVANCE_GAP_MS — 오래 비웠다 돌아온 화면·밤새 묵은 캐시)는 상세가 판정해 둔 값이라도
+// 패치의 출전 정보(f.u)가 그 '다음 단계'이면 옮긴다. 평소(목록이 방금 것)에는 건드리지 않는다 —
+// 패치의 교체 정보는 상세보다 2~4분 늦어서, 같은 시각대면 상세가 맞다. 뒤로 가는 변화·명단이
+// 엇갈리는 경우(미출전 ↔ 출전)는 어느 쪽이든 옮기지 않고 전체 갱신에 맡긴다(lpCovers 가 걸러 낸다).
+const LP_ADVANCE_GAP_MS = 5 * 60 * 1000;
+const LP_KP_NEXT = {
+  '선발 출전': ['출전 중', '교체 아웃'],
+  '벤치 대기': ['벤치', '교체 출전 중', '교체 아웃'],
+  '출전 중': ['교체 아웃'],
+  '벤치': ['교체 출전 중', '교체 아웃'],
+  '교체 출전 중': ['교체 아웃'],
+};
+function lpLineupAdvance(kp, f) {
+  const next = (kp && !kp.isTeam && f && f.u) ? LP_KP_NEXT[kp.event] : null;
+  if (!next) return kp;
+  const afId = kp.apiFootballId ?? ALL_PLAYERS.find(p => p.name === kp.name)?.apiFootballId;
+  const lu = afId != null ? lpLineupEvent(f.u[afId], true, false) : null;
+  return (lu && next.includes(lu.event)) ? { ...kp, event: lu.event } : kp;
+}
+
+function lpSoccer(m, f, now, advance = false) {
   const koMs = Date.parse(f.ko || m.fullDate) || 0;
   const rawLive = LP_LIVE.has(f.s), rawFin = LP_FINAL.has(f.s);
   // transformApiFootballFixture 와 같은 규칙 — 킥오프 160분이 지나도 '진행 중'이면 끝난 것으로.
@@ -1894,17 +1929,22 @@ function lpSoccer(m, f, now) {
       const ev = live ? '진행 중' : fin ? '경기 종료' : kp.event;
       return ev === kp.event ? kp : { ...kp, event: ev };
     }
-    // 출전 정보: 경기 전 값('출전 예상')이 남아 있으면 크론이 판정한 선발·교체·벤치로(f.u).
-    let out = lpLineupKp(kp, f, live, fin);
+    // 출전 정보: 경기 전 값('출전 예상')이 남아 있으면 크론이 판정한 값으로 — 시작 전엔 발표된
+    // 라인업(f.l), 시작한 뒤엔 선발·교체·벤치(f.u).
+    let out = (live || fin) ? lpLineupKp(kp, f, live, fin) : lpPreLineupKp(kp, f);
+    if (advance && live) out = lpLineupAdvance(out, f);
     const afId = kp.apiFootballId ?? ALL_PLAYERS.find(p => p.name === kp.name)?.apiFootballId;
     const pp = (afId != null && f.p) ? f.p[afId] : null;
     if (pp && ((kp.matchGoals || 0) !== (pp.g || 0) || (kp.matchAssists || 0) !== (pp.a || 0))) {
       out = { ...out, matchGoals: pp.g || 0, matchAssists: pp.a || 0 };
       goalsChanged.push(out);
     }
-    // 방금 끝난 경기인데 아직 '출전 중'이면 — 교체 여부는 상세가 와야 아므로 '출전 완료'로만.
-    if (fin && !wasFinal && /^(선발 출전|출전 중|교체 출전 중)$/.test(out.event || '')) {
-      out = { ...out, event: '출전 완료' };
+    // 방금 끝난 경기인데 아직 경기 중 문구면 — 크론의 최종 출전 정보(f.u: 선발·교체 분)가 있으면
+    // 상세와 같은 규칙으로 마감하고(풀타임·N분 출전·미출전), 없으면 뛰던 선수만 '출전 완료'로.
+    if (fin && !wasFinal && LP_LIVE_KP_EV.has(out.event)) {
+      const lu = (f.u && afId != null) ? lpLineupEvent(f.u[afId], false, true) : null;
+      if (lu) out = { ...out, ...lu, unverified: false };
+      else if (/^(선발 출전|출전 중|교체 출전 중)$/.test(out.event)) out = { ...out, event: '출전 완료' };
     }
     return out;
   };
@@ -2118,10 +2158,12 @@ function applyLivePatch(matches, patch, opts = {}) {
   const games = (patch.games && (Date.parse(patch.gat) || 0) > since) ? patch.games : null;
   const gameList = games ? Object.values(games) : [];
   if (!fixtures && !gameList.length) return matches;
+  // 목록이 패치보다 한참 낡았으면 진행 중 경기의 출전 상태도 앞으로 옮긴다(lpLineupAdvance).
+  const advance = since > 0 && lpCronAt(patch) - since >= LP_ADVANCE_GAP_MS;
   let changed = false;
   const out = matches.map(m => {
     let n = m;
-    if (fixtures && m.source === 'apifootball' && fixtures[m.id]) n = lpSoccer(m, fixtures[m.id], now);
+    if (fixtures && m.source === 'apifootball' && fixtures[m.id]) n = lpSoccer(m, fixtures[m.id], now, advance);
     else if (gameList.length && (m.sport || '').includes('⚾')) {
       const g = lpFindGame(m, games, gameList);
       if (g && isMlbPatchMatch(m)) {
@@ -2183,6 +2225,62 @@ function lpAddMissing(matches, patch, transform, opts = {}) {
     }
   }
   return added.length ? [...list, ...added] : matches;
+}
+
+// ─── 목록 + 패치가 '지금 내용'인가(lpCovers) ────────────────────
+// 목록(지난 실행 캐시·공유 홈 목록)이 몇 시간 묵었어도, 그 뒤로 달라질 수 있는 것 — 시작했거나
+// 곧 시작할 경기의 상태·점수·우리 선수 출전 — 을 서버 패치(2분 주기)가 전부 맞춰 두었다면 화면은
+// 이미 최신이다. 그러면 뒤따르는 이 기기의 전체 갱신을 '로딩'으로 알릴 이유가 없다(제보: FotMob
+// 처럼 들어갔을 때부터 최신 정보가). 다른 기기가 최근에 앱을 썼는지와 무관하게 성립한다.
+// 하나라도 어긋나면 false — 그때는 예전처럼 갱신 표시가 뜬다:
+//  · 패치(크론이 쓴 시각 기준)가 5분 안의 것이다
+//  · 패치를 얹어도 목록이 바뀌지 않고(이미 반영됐다), 패치에만 있는 경기도 없다
+//  · 최근 36시간 안에 시작한 축구(AF) 경기는 끝났거나 패치에 있다(패치의 축구 데이터도 신선하다)
+//  · 75분 안에 시작할 축구 경기는 패치에 있다 — 라인업이 나오면 크론이 l 로 싣는다
+//  · 시작한 경기의 우리 선수 판정이 확인 전('출전 예상'·'확인 중'·확인 안 된 '확인 불가')이 아니고,
+//    끝난 경기에 경기 중 문구('출전 중'·'벤치'…)가 남아 있지 않다
+//  · 진행 중 경기의 우리 선수 출전 상태가 패치가 아는 것(선발·교체 투입·교체 아웃)과 같다
+//  · 축구(AF)가 아닌 경기(야구 등)는 최근에 시작했다면 끝나 있어야 한다 — 타석 기록은 패치에 없다
+const LP_COVER_MAX_AGE_MS = 5 * 60 * 1000;
+function lpCovers(matches, patch, transform, opts = {}) {
+  if (!patch || !Array.isArray(matches) || !matches.length) return false;
+  const now = opts.now || Date.now(), since = opts.since || 0;
+  const cronAt = lpCronAt(patch);
+  if (!cronAt || now - cronAt > LP_COVER_MAX_AGE_MS) return false;
+  if (applyLivePatch(matches, patch, { since, now }) !== matches) return false;
+  if (lpAddMissing(matches, patch, transform, { since, now }) !== matches) return false;
+  const fatMs = Date.parse(patch.fat) || 0;
+  const fatFresh = !!fatMs && cronAt - fatMs <= 6 * 60 * 1000;
+  const pending = (kp) => !!kp && !kp.isTeam &&
+    (kp.event === '출전 예상' || kp.event === CHECKING_EVENT || isUnverifiedUnknown(kp));
+  for (const m of matches) {
+    if (!m) continue;
+    const ko = Date.parse(m.fullDate) || 0;
+    if (!ko || now - ko > 36 * 3600e3) continue;   // 오래된 경기는 그때 기기가 본 그대로다
+    const soccerAf = m.source === 'apifootball';
+    const covered = soccerAf && fatFresh && !!(patch.fixtures && patch.fixtures[m.id]);
+    if (ko > now) {
+      if (soccerAf && ko - now <= 75 * 60 * 1000 && !covered) return false;
+      continue;
+    }
+    const fin = isFinalStatus(m.status) || !!m.isTimedOut;
+    if (!fin && !covered) return false;
+    if (!matchHasStarted(m)) continue;             // 킥오프가 늦어지는 중(패치가 NS 라고 확인)
+    const kps = (m.koreanPlayers || [m.koreanPlayer]).filter(Boolean);
+    if (kps.some(pending)) return false;
+    if (fin && kps.some(kp => !kp.isTeam && LP_LIVE_KP_EV.has(kp.event))) return false;
+    // 진행 중: 패치가 아는 출전 상태(교체 투입·아웃)와 화면이 다르면 전체 갱신이 바꿀 수 있다.
+    const f = (!fin && covered) ? patch.fixtures[m.id] : null;
+    if (f && f.u && LP_LIVE.has(f.s)) {
+      for (const kp of kps) {
+        if (kp.isTeam) continue;
+        const afId = kp.apiFootballId ?? ALL_PLAYERS.find(p => p.name === kp.name)?.apiFootballId;
+        const lu = afId != null ? lpLineupEvent(f.u[afId], true, false) : null;
+        if (lu && lu.event !== kp.event) return false;
+      }
+    }
+  }
+  return true;
 }
 
 // 목록을 내보낼 때(publishBase·완성본) 거치는 마무리: ① 신선한 패치로 골·점수 바닥값
@@ -11583,6 +11681,9 @@ function App() {
   // 마지막 패치 요청 결과가 쓸 만했는가(갱신 바 판단) · 마지막으로 얹은 패치의 at(ms).
   const livePatchFreshRef = React.useRef(!!window.__livePatch);
   const livePatchAppliedRef = React.useRef(0);
+  // 지금 쓰는 패치(window.__livePatch)의 at — 패치가 바뀌면 '목록 + 패치가 지금 내용인가'를
+  // 다시 판단한다(아래 patchCoversAt). 패치가 목록을 하나도 안 바꿔도 판단은 달라질 수 있다.
+  const [patchSeq, setPatchSeq] = React.useState(() => window.__livePatch?.atMs || 0);
   const [liveMatches, setLiveMatchesRaw] = React.useState(() => {
     const boot = bootCacheRef.current;
     if (!boot) return [];
@@ -11644,7 +11745,8 @@ function App() {
   const contentFresh = () => Date.now() - contentAt() <= CONTENT_FRESH_MS;
   // 화면 내용이 5분 안의 것이면 갱신 표시(제목 옆 스피너·상단 바)를 띄우지 않는다 — 갱신은
   // 뒤에서 그대로 돌고 달라진 것만 조용히 바뀐다(제보: FotMob 처럼 로딩 없이).
-  // 부팅 때, 복귀할 때, 공유 홈 목록을 깔 때 다시 판단한다.
+  // 부팅 때, 복귀할 때, 공유 홈 목록을 깔 때 다시 판단한다. 목록이 낡았어도 서버 패치가 달라질
+  // 부분을 전부 맞춰 두었으면 마찬가지로 띄우지 않는다(아래쪽 patchCoversAt·quietNow).
   const [quiet, setQuiet] = React.useState(() => Date.now() - (bootCacheRef.current?.at || 0) <= CONTENT_FRESH_MS);
   // 모아 둔 변경을 한 번에 반영하고 보류를 끝낸다(한 번만 돈다).
   const releaseBootHold = React.useCallback(() => {
@@ -11683,6 +11785,7 @@ function App() {
     if (!p) return;
     // 목록 반영 때 바닥값(lpOnPublish)이 읽는 '최신 패치' — 복귀 때 새로 받은 것도 여기로.
     if (!window.__livePatch || p.atMs >= window.__livePatch.atMs) window.__livePatch = p;
+    setPatchSeq(window.__livePatch.atMs);
     setRefreshing(false);
     const since = contentAt();
     // 같은 패치를 두 번 얹지는 않지만(부팅 땐 useState 초기값이 이미 얹었다), 빠진 경기
@@ -13501,8 +13604,8 @@ function App() {
       // 화면 내용이 5분 안의 것이면 갱신 표시 없이 조용히 맞춘다(quiet). 1분 30초 넘게 낡았으면
       // 공유 홈 목록(다른 기기가 방금 끝낸 완성본)도 묻는다 — 화면보다 1분 넘게 새것이 있을 때만
       // 내려오고, 오면 바로 깐다(noteHomeList → adoptHomeList). 이 기기의 조립(몇 초)을 기다리지
-      // 않는다. 5분 넘게 낡았어도 공유 목록이 곧 올 수 있으니 0.8초까지는 갱신 표시를 미룬다
-      // (깜빡임 방지).
+      // 않는다. 5분 넘게 낡았어도 공유 목록이나 패치(목록 + 패치로 지금 내용이 되면 표시가 필요
+      // 없다 — patchCoversAt)가 곧 올 수 있으니 0.8초까지는 갱신 표시를 미룬다(깜빡임 방지).
       const pullSnap = Date.now() - contentAt() > SNAP_PULL_MS;
       setQuiet(contentFresh() || pullSnap);
       if (pullSnap) {
@@ -13511,7 +13614,7 @@ function App() {
             .then(v => { if (!cancelled) noteHomeList(v); })
             .finally(() => { snapPull = null; });
         }
-        Promise.race([snapPull, new Promise(r => setTimeout(r, 800))])
+        Promise.race([Promise.all([snapPull, pp]), new Promise(r => setTimeout(r, 800))])
           .then(() => { if (!cancelled) setQuiet(contentFresh()); });
       }
       // 오래 백그라운드에 있었다면 낡은 정보를 말없이 두지 않는다. 다만 이미
@@ -13834,6 +13937,19 @@ function App() {
     };
   };
   transformAfRef.current = transformApiFootballFixture;   // 라이브 패치의 빠진 경기 끼워 넣기용
+  // 화면의 목록 + 서버 패치만으로 지금 내용인가(lpCovers) — 그렇다면 그 패치를 크론이 쓴 시각,
+  // 아니면 0. 참이면 갱신 표시를 띄우지 않는다(quietNow) — 목록이 몇 시간 묵었어도, 다른 기기가
+  // 최근에 앱을 썼는지와 무관하게. 이 기기의 전체 갱신은 그대로 뒤에서 돈다.
+  //  · 화면의 목록(liveMatches) 기준이다. 실행 직후 보류 중에는 패치·갱신 결과가 버퍼에만 쌓이므로
+  //    화면의 데이터 시각(부팅 캐시·깔아 둔 공유 목록)을 기준으로 패치를 대 본다.
+  //  · 패치로만 채운 목록(전체 갱신 전, 기준 시각 0)은 일정 전체가 아니라서 제외한다.
+  const patchCoversAt = React.useMemo(() => {
+    const p = window.__livePatch;
+    const since = bootHoldRef.current.active ? (snapAtRef.current || 0) : contentAt();
+    if (!p || !since) return 0;
+    return lpCovers(liveMatches, p, transformAfRef.current, { since }) ? lpCronAt(p) : 0;
+  }, [liveMatches, patchSeq]);
+  const quietNow = quiet || (patchCoversAt > 0 && Date.now() - patchCoversAt <= LP_COVER_MAX_AGE_MS);
 
   const transformESPNEvent = (event, sport, league = '') => {
     const comp = event.competitions[0];
@@ -14910,11 +15026,11 @@ function App() {
     <ToastCtx.Provider value={showToast}>
     <ExplainCtx.Provider value={setExplain}>
     <JumakCtx.Provider value={jumakCtxValue}>
-    <SyncCtx.Provider value={syncing && !quiet}>
+    <SyncCtx.Provider value={syncing && !quietNow}>
     <div style={{ '--acc': tweaks.accentColor, fontFamily:"-apple-system, 'Apple SD Gothic Neo', system-ui, sans-serif", WebkitFontSmoothing:'antialiased' }}>
       {/* 캐시로 낡은 내용을 먼저 보여주는 동안 '갱신 중'임을 분명히 알린다.
           스켈레톤이 떠 있는 진짜 첫 로드에는 띄우지 않는다. */}
-      <RefreshBar show={refreshing && !quiet && !isInitialLoad && liveMatches.length > 0}/>
+      <RefreshBar show={refreshing && !quietNow && !isInitialLoad && liveMatches.length > 0}/>
       <IOSDevice dark={true} width={deviceDimensions.width} height={deviceDimensions.height}>
         {/* 네이티브 리퀴드 글래스 탭바는 웹뷰 위에 떠 있는 UIKit 뷰라, 웹은 그 높이를
             모른다(네이티브가 알려주게 하려면 Swift 변경 = 네이티브 빌드가 필요).

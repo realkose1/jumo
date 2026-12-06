@@ -589,6 +589,10 @@ async function lineupSquad(fid, espnFallback = null, involved = []) {
 //   fixtures[afFixtureId] = { s, el, h, a, ko, p: { [afPlayerId]: { g, a } }, u, fx }
 //     u: { [afPlayerId]: { r: 's'|'b'|'x', i?, o? } } — 진행 중·종료 경기의 우리 선수 출전 정보
 //        (선발·벤치·명단 제외, 교체 투입·아웃 분). 라인업을 알 때만.
+//     l: { [afPlayerId]: 's'|'b'|'x' } — 시작 전 경기의 발표된 라인업(선발·벤치·명단 제외).
+//        라인업 알림을 만들며 판정한 값 그대로다. 발표 뒤 킥오프까지 이어 싣는다(carryPlayerInfo).
+//        앱은 이걸로 경기 전 '출전 예상'을 '선발 출전·벤치 대기·미출전'으로 바꾼다 — 그래서 앱이
+//        '지난 목록 + 패치'만으로 최신 화면인지 판단할 수 있다(index.html lpCovers).
 //     fx: 슬림 AF 원본(patchFx) — 앱 목록에 없는 경기를 앱이 바로 카드로 만든다
 //   games[gamePk]        = { s, h, a, inn, ko, hn, an, hid, aid, hc, ac, v, ph, pa }
 //     (앱 MLB 는 ESPN id 라 팀명+시각으로 붙는다. hid/aid·hc/ac·v·ph/pa(각 팀 우리 선수 id)는
@@ -602,20 +606,40 @@ function newLivePatch() {
 // 빠진다. 그러면 밤사이 끝난 경기를 아침에 열 때 앱 캐시의 경기 전 값('출전 예상')을 고칠
 // 재료가 없어 전체 갱신까지 '출전 여부 확인 중'이 돌았다(제보). 직전 패치에 있던 값을
 // 이어 붙인다 — Supabase 읽기 1번, AF 호출 없음. 실패하면 이어 붙이지 않고 그냥 쓴다.
+// 시작 전 경기의 라인업(l)도 같다 — 전원 판정이 끝나면(af-lineup-done) 라인업 조회를 멈추므로
+// 그 뒤 회차는 직전 패치의 l 을 킥오프까지 이어 싣는다. 이번 회차가 일부만 판정했으면 합친다.
+// 시작한 뒤에는 잇지 않는다(그때부터는 교체까지 반영한 u 가 맡는다).
+function carryPlayerInfo(patch, prev) {
+  if (!patch || !patch.fixtures || !prev) return patch;
+  for (const [id, f] of Object.entries(patch.fixtures)) {
+    const o = prev[id];
+    if (!o) continue;
+    if (AF_FINAL.has(f.s)) {
+      if (!f.u && o.u) f.u = o.u;
+      if (!f.p && o.p) f.p = o.p;
+    } else if (!AF_LIVE.has(f.s) && o.l) {
+      f.l = { ...o.l, ...(f.l || {}) };
+    }
+  }
+  return patch;
+}
 async function carryFinalPlayerInfo(patch) {
   try {
     const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/sf_cache?select=events&date=eq.live-patch`,
       { headers: sbHeaders() });
     const rows = r.ok ? await r.json() : null;
     const prev = Array.isArray(rows) ? rows[0]?.events?.fixtures : null;
-    if (!prev) return;
-    for (const [id, f] of Object.entries(patch.fixtures)) {
-      const o = prev[id];
-      if (!o || !AF_FINAL.has(f.s)) continue;
-      if (!f.u && o.u) f.u = o.u;
-      if (!f.p && o.p) f.p = o.p;
-    }
+    carryPlayerInfo(patch, prev);
   } catch (e) { /* 다음 실행이 다시 시도한다 */ }
+}
+// 라인업 알림 판정(decided: [{ p, status: 'start'|'bench'|'out' }]) → 패치의 l 맵.
+function preLineupMap(decided) {
+  const out = {};
+  for (const { p, status } of decided || []) {
+    if (!p || !p.afPlayerId) continue;
+    out[p.afPlayerId] = status === 'start' ? 's' : status === 'bench' ? 'b' : 'x';
+  }
+  return out;
 }
 const SOCCER_AF_IDS = new Set(PLAYERS.filter((p) => p.sport === 'soccer' && p.afPlayerId).map((p) => p.afPlayerId));
 // 한 번의 요청으로 덮어쓴다. 아무것도 확보하지 못한 실행(AF·statsapi 모두 실패)은
@@ -880,6 +904,12 @@ async function collectSoccer(events, liveStates, patch = null) {
               const onBench = (own.substitutes || []).some(hit);
               if (!inXI && !onBench && !(own.substitutes || []).length) { allDecided = false; continue; } // 벤치 명단 아직 미발표
               decided.push({ p, status: inXI ? 'start' : onBench ? 'bench' : 'out' });
+            }
+            // 라이브 패치: 판정된 선수의 라인업(l). 알림은 아래에서 묶어 보내려고 미룰 수 있지만
+            // 앱 화면은 아는 만큼 바로 보여 준다.
+            if (patch && patch.fixtures[fid] && decided.length) {
+              const lm = preLineupMap(decided);
+              if (Object.keys(lm).length) patch.fixtures[fid].l = lm;
             }
             // 같은 경기의 우리 선수(코리안 더비 등)는 한 알림에 모아 보낸다. 상대 팀 명단이 아직이면
             // 킥오프 LINEUP_HOLD_MS 전까지는 먼저 정해진 선수 알림도 기다렸다가 같이 보낸다(그 뒤엔 정해진 만큼 먼저).
@@ -1433,6 +1463,8 @@ module.exports.minuteKey = minuteKey;
 module.exports.stableKey = stableKey;
 module.exports.isVarGoalCancelled = isVarGoalCancelled;
 module.exports.patchFx = patchFx;
+module.exports.carryPlayerInfo = carryPlayerInfo;
+module.exports.preLineupMap = preLineupMap;
 module.exports.overlayLiveFixtures = overlayLiveFixtures;
 // 응원방 피드(api/cheer-feed.js)가 같은 선수 표·대표팀·차출 명단·팀명 규칙을 쓴다(복제 금지).
 module.exports.PLAYERS = PLAYERS;
