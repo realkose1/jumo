@@ -256,24 +256,56 @@ window.__livePatchEdgeP = fetchLivePatchEdge().then(async p => {
 // 공유 홈 목록(sf_cache 'home-list'): 아무 기기든 전체 갱신을 마치면 경기 목록(우리 선수
 // 전원 기준이라 사용자와 무관)을 올려 둔다. 처음 설치했거나 로컬 캐시가 더 낡았으면 이걸로
 // 첫 화면을 그린다 — 스켈레톤·갱신 대기 없이. 라이브 스코어는 위 패치가 덮는다.
+// 부팅 때만이 아니라 앱으로 돌아올 때도 묻고, 화면이 뜬 뒤 늦게 도착해도 바로 깐다(adoptHomeList).
 const HOME_LIST_MAX_AGE_MS = 12 * 60 * 60 * 1000;
-function fetchHomeList(timeoutMs = 4000) {
+// 화면에 깔린 목록이 이보다 새것이면 '지금 내용'으로 본다 — 갱신 표시(스피너·상단 바) 없이
+// 뒤에서 조용히 맞춘다(제보: FotMob 처럼 들어갔을 때부터 최신 정보가, 로딩 없이).
+const CONTENT_FRESH_MS = 5 * 60 * 1000;
+// 쓸 수 있는 홈 목록인가 — 모양과 나이. at 은 올린 기기의 시계라, 시계가 앞선 기기가 올린
+// 미래 시각(2분 여유)은 버린다(안 그러면 그 목록이 계속 '가장 새것'으로 남는다).
+function parseHomeList(v) {
+  if (!v || !Array.isArray(v.matches) || !v.matches.length || !v.at) return null;
+  const age = Date.now() - v.at;
+  if (age > HOME_LIST_MAX_AGE_MS || age < -2 * 60 * 1000) return null;
+  return v;
+}
+// newerThan(ms)을 주면 그보다 나중에 올라온 목록만 받는다(updated_at 은 올린 기기가 at 과 같은
+// 시각으로 넣는다) — 더 새것이 없으면 빈 응답 몇 바이트라, 복귀할 때마다 불러도 Supabase
+// 전송량이 거의 늘지 않는다. 조건이 붙은 요청이 거절되면 예전처럼 조건 없이 한 번 더 받는다.
+function fetchHomeList(newerThan = 0, timeoutMs = 4000) {
   let ctl = null, timer = null;
   try { ctl = new AbortController(); timer = setTimeout(() => ctl.abort(), timeoutMs); } catch (e) {}
-  return fetch(`${SB_URL}/rest/v1/sf_cache?select=events&date=eq.home-list`, {
-    headers: { apikey: SB_ANON, Authorization: 'Bearer ' + SB_ANON }, cache: 'no-store', signal: ctl ? ctl.signal : undefined,
-  })
+  const url = `${SB_URL}/rest/v1/sf_cache?select=events&date=eq.home-list`;
+  const opts = { headers: { apikey: SB_ANON, Authorization: 'Bearer ' + SB_ANON }, cache: 'no-store', signal: ctl ? ctl.signal : undefined };
+  let since = '';
+  try { if (newerThan > 0) since = '&updated_at=gt.' + encodeURIComponent(new Date(newerThan).toISOString()); } catch (e) {}
+  return fetch(url + since, opts)
+    .then(r => (!r.ok && since) ? fetch(url, opts) : r)
     .then(r => r.ok ? r.json() : null)
-    .then(rows => {
-      const v = Array.isArray(rows) ? rows[0]?.events : null;
-      if (!v || !Array.isArray(v.matches) || !v.matches.length || !v.at) return null;
-      if (Date.now() - v.at > HOME_LIST_MAX_AGE_MS) return null;
-      return v;
-    })
+    .then(rows => parseHomeList(Array.isArray(rows) ? rows[0]?.events : null))
     .catch(() => null)
     .finally(() => clearTimeout(timer));
 }
-window.__homeListP = fetchHomeList().then(v => (window.__homeList = v));
+// 지금까지 받은 것보다 새 목록이면 전역을 갈아 끼우고 'jumo:home-list' 로 App 에 알린다 —
+// App 이 화면의 목록보다 새것일 때 바로 깐다(마운트 뒤에 늦게 도착한 것도 버리지 않는다).
+function noteHomeList(v) {
+  if (v && (!window.__homeList || v.at > window.__homeList.at)) {
+    window.__homeList = v;
+    try { window.dispatchEvent(new Event('jumo:home-list')); } catch (e) {}
+  }
+  return v;
+}
+// 부팅: 기기 캐시(jumo_matches_cache — saveCachedMatches 가 {"at":…} 를 맨 앞에 쓴다)보다 1분
+// 넘게 새것일 때만 받는다. 캐시가 없거나 at 을 못 읽으면 조건 없이 받는다.
+{
+  let bootLocalAt = 0;
+  try {
+    const m = /^\{"at":(\d+)/.exec((localStorage.getItem('jumo_matches_cache') || '').slice(0, 40));
+    bootLocalAt = m ? Number(m[1]) : 0;
+    if (bootLocalAt > Date.now() + 2 * 60 * 1000) bootLocalAt = 0;   // 시계가 바뀐 기기
+  } catch (e) {}
+  window.__homeListP = fetchHomeList(bootLocalAt ? bootLocalAt + 60 * 1000 : 0).then(noteHomeList);
+}
 
 const ToastCtx = React.createContext(() => {});
 // '선발 예상 N%' 처럼 계산식이 있는 값은 사용자가 근거를 궁금해한다.
@@ -1745,8 +1777,9 @@ function shareHomeList(matches) {
   try {
     const now = Date.now();
     if (!Array.isArray(matches) || !matches.length || now - lastHomeListShare < 90 * 1000) return;
-    const serverAt = window.__homeList?.at || 0;
-    if (now - serverAt < 90 * 1000) return;
+    // 서버 쪽 시각이 한참 미래면(시계가 앞선 기기가 올린 것) 믿지 않고 덮어쓴다.
+    const sinceServer = now - (window.__homeList?.at || 0);
+    if (sinceServer < 90 * 1000 && sinceServer > -2 * 60 * 1000) return;
     lastHomeListShare = now;
     const events = { v: 1, at: now, matches };
     if (JSON.stringify(events).length > 400 * 1024) return;   // 비정상적으로 크면 올리지 않는다
@@ -11537,9 +11570,12 @@ function App() {
   // 예전엔 20분 넘은 캐시는 스켈레톤으로 대신했다(낡은 점수가 떴다 바뀌는 게 보여서).
   // 이제는 서버 라이브 패치(≤2분 신선, 모듈 상단에서 선요청)를 캐시 위에 얹어 상태·
   // 점수를 바로잡는다 — 이미 와 있으면 첫 커밋 전에, 아니면 도착하는 즉시.
+  // 5분 안에 만든 목록(방금 받은 공유 목록 포함)의 판정은 그대로 믿는다 — '확인 불가'를
+  // 다시 '출전 여부 확인 중'으로 돌리지 않는다.
   const bootCacheRef = React.useRef((() => {
     const c = loadCachedMatches();
-    return c ? { ...c, matches: markCachedUnknowns(c.matches) } : c;
+    if (!c || Date.now() - c.at <= CONTENT_FRESH_MS) return c;
+    return { ...c, matches: markCachedUnknowns(c.matches) };
   })());
   const MATCH_CACHE_FRESH_MS = 20 * 60 * 1000;
   const bootHasCache = !!bootCacheRef.current;
@@ -11600,6 +11636,16 @@ function App() {
   // 마지막으로 경기 목록을 화면에 반영한 시각. 앱 복귀 시 데이터가 얼마나 낡았는지
   // 판단해 스켈레톤을 다시 띄울지 결정한다.
   const lastPublishAtRef = React.useRef(0);
+  // 화면에 깔린 목록의 데이터 시각(ms) — 부팅 캐시, 그 뒤 받아 깐 공유 홈 목록(adoptHomeList).
+  // 자체 갱신을 반영한 시각(lastPublishAtRef)과 합쳐 '지금 화면이 얼마나 새것인가'를 본다.
+  const snapAtRef = React.useRef(bootCacheRef.current?.at || 0);
+  const snapAdoptedRef = React.useRef(false);
+  const contentAt = () => Math.max(snapAtRef.current || 0, lastPublishAtRef.current || 0);
+  const contentFresh = () => Date.now() - contentAt() <= CONTENT_FRESH_MS;
+  // 화면 내용이 5분 안의 것이면 갱신 표시(제목 옆 스피너·상단 바)를 띄우지 않는다 — 갱신은
+  // 뒤에서 그대로 돌고 달라진 것만 조용히 바뀐다(제보: FotMob 처럼 로딩 없이).
+  // 부팅 때, 복귀할 때, 공유 홈 목록을 깔 때 다시 판단한다.
+  const [quiet, setQuiet] = React.useState(() => Date.now() - (bootCacheRef.current?.at || 0) <= CONTENT_FRESH_MS);
   // 모아 둔 변경을 한 번에 반영하고 보류를 끝낸다(한 번만 돈다).
   const releaseBootHold = React.useCallback(() => {
     const h = bootHoldRef.current;
@@ -11611,6 +11657,7 @@ function App() {
     const v = h.value; h.value = null;
     setLiveMatchesRaw(prev => (v && v !== prev) ? v : prev);
     if (h.syncPending && !syncWantedRef.current) setSyncing(false);
+    if (contentFresh()) setQuiet(true);
   }, []);
   // 첫 화면에 실제 내용(지난 목록 캐시, 또는 콜드 스타트의 첫 갱신 결과)이 뜨면 보류를 켠다.
   // 패치만으로 채운 일부 목록일 때는 켜지 않는다(라이브 경기 몇 개만 오래 남지 않게).
@@ -11618,7 +11665,7 @@ function App() {
     const h = bootHoldRef.current;
     if (h.done || h.active) return;
     if (!(liveMatches && liveMatches.length)) return;
-    if (!bootHasCache && !lastPublishAtRef.current) return;
+    if (!bootHasCache && !lastPublishAtRef.current && !snapAdoptedRef.current) return;
     h.active = true;
     h.value = liveMatches;
     h.timer = setTimeout(releaseBootHold, 15000);
@@ -11637,7 +11684,7 @@ function App() {
     // 목록 반영 때 바닥값(lpOnPublish)이 읽는 '최신 패치' — 복귀 때 새로 받은 것도 여기로.
     if (!window.__livePatch || p.atMs >= window.__livePatch.atMs) window.__livePatch = p;
     setRefreshing(false);
-    const since = Math.max(bootCacheRef.current?.at || 0, lastPublishAtRef.current || 0);
+    const since = contentAt();
     // 같은 패치를 두 번 얹지는 않지만(부팅 땐 useState 초기값이 이미 얹었다), 빠진 경기
     // 끼워 넣기는 id 가 없을 때만 하므로 매번 돌려도 된다 — 부팅 패치도 여기서 처음 탄다.
     const fresh = p.atMs !== livePatchAppliedRef.current;
@@ -11669,6 +11716,43 @@ function App() {
     window.addEventListener('jumo:live-patch', onPatch);
     return () => window.removeEventListener('jumo:live-patch', onPatch);
   }, [applyLivePatchNow]);
+  // 공유 홈 목록(다른 기기가 방금 끝낸 전체 갱신 결과)을 화면에 깐다 — 화면의 목록보다 1분 넘게
+  // 새것일 때만. 부팅 때 마운트 게이트보다 늦게 도착한 것, 복귀 때 새로 받은 것이 여기로 온다.
+  // 이 기기의 전체 갱신은 그대로 뒤따라 돌고(조립에 몇 초), 끝나면 그 결과가 다시 덮는다.
+  // 부팅 캐시와 똑같이 다룬다: 5분 넘은 목록의 '확인 불가'는 확인 전으로 돌리고, 목록보다 새
+  // 패치를 얹고, 패치에만 있는 경기를 끼운다. 화면이 이미 판정해 둔 값은 지킨다(keepVerified).
+  // 실행 직후 보류 중이어도 바로 그린다 — 보류는 조립 중간 결과를 숨기려는 것이지 더 새로운
+  // 완성본을 늦추려는 게 아니다. 보류 버퍼도 이 목록으로 맞춰 뒤이은 변경이 이 위에 쌓이게 한다.
+  const adoptHomeList = React.useCallback((v) => {
+    if (!v || !Array.isArray(v.matches) || !v.matches.length || !v.at) return false;
+    if (v.at - contentAt() <= 60 * 1000) return false;
+    const fresh = Date.now() - v.at <= CONTENT_FRESH_MS;
+    const h = bootHoldRef.current;
+    const shown = (h.active && h.value) || liveMatchesRef.current;
+    let next = keepVerified(shown, fresh ? v.matches : markCachedUnknowns(v.matches));
+    const p = window.__livePatch;
+    if (p) {
+      next = lpAddMissing(applyLivePatch(next, p, { since: v.at }), p, transformAfRef.current, { since: v.at });
+      livePatchAppliedRef.current = p.atMs;
+    }
+    // 올린 기기의 시계가 조금 앞서 있어도 '지금'을 넘지 않게 자른다 — 아래 갱신 회차 비교
+    // (fetchLiveMatches 의 superseded)가 채택 뒤에 시작한 회차까지 막지 않도록.
+    snapAtRef.current = Math.min(v.at, Date.now());
+    snapAdoptedRef.current = true;
+    if (h.active) h.value = next;
+    setLiveMatchesRaw(next);
+    setIsInitialLoad(false);
+    if (fresh) { setQuiet(true); setRefreshing(false); }
+    // 다음 콜드 스타트도 이 목록에서 시작하게 — 이 기기의 전체 갱신이 끝나면 다시 덮인다.
+    try { localStorage.setItem(MATCH_CACHE_KEY, JSON.stringify({ at: v.at, matches: v.matches })); } catch (e) {}
+    return true;
+  }, []);
+  React.useEffect(() => {
+    const onList = () => { adoptHomeList(window.__homeList); };
+    window.addEventListener('jumo:home-list', onList);
+    onList();   // 마운트 게이트가 끝난 뒤 이 효과가 걸리기 전에 도착한 것
+    return () => window.removeEventListener('jumo:home-list', onList);
+  }, [adoptHomeList]);
   // 목록에 진행 중인 경기가 있고 앱이 보이는 동안 30초마다 엣지 패치를 받는다(엣지 캐시 15초라
   // 가볍다). 진행 중인 경기가 없으면 멈춘다 — 서버도 움직이는 경기가 없으면 AF 를 안 부른다.
   const anyLiveMatch = React.useMemo(() => (liveMatches || []).some(m => m && m.live), [liveMatches]);
@@ -11836,6 +11920,12 @@ function App() {
   // 곧바로 전체 범위로 한 번 더 호출해 일정 탭용 과거·미래 날짜를 채운다.
   const fetchLiveMatches = React.useCallback(async (quick = false) => {
       setApiLoading(true);
+      // 이 회차가 시작된 뒤에 만들어진 공유 홈 목록이 이미 화면에 깔렸다면(백그라운드에서
+      // 멈췄다 깨어나 이어 도는 회차, 유난히 오래 걸린 회차) 이 회차가 받은 데이터가 더
+      // 낡았다 — 화면·기기 캐시·공유 목록을 그걸로 되돌리지 않는다(실측: 복귀 직후 새 점수가
+      // 떴다가 옛 점수로 돌아갔다 다시 바뀜). 다음 회차가 새로 받아 덮는다.
+      const runStartedAt = Date.now();
+      const superseded = () => snapAdoptedRef.current && snapAtRef.current > runStartedAt;
       // Safety: even if a network call hangs indefinitely, never lock the UI.
       const safetyTimer = setTimeout(() => {
         console.warn('⏱️ fetchLiveMatches safety timeout — clearing loading state');
@@ -12157,6 +12247,7 @@ function App() {
         // 패치가 이미 맞춰 둔 골·점수를 0·낡은 값으로 되돌리지 않게, MLB 임시 카드 정리도 함께.
         const finishList = (list) => lpOnPublish(list, window.__livePatch, { dataAtOf: id => afAtById.get(id) || 0 });
         const publishBase = () => {
+          if (superseded()) return;
           setLiveMatches(prev => finishList((() => {
             if (!prev.length) return [...koreanMatches];
             const prevById = new Map(prev.map(m => [m.id, m]));
@@ -12719,15 +12810,18 @@ function App() {
           const kept = keepVerified(shown, koreanMatches);
           if (kept !== koreanMatches) kept.forEach((m, i) => { koreanMatches[i] = m; });
         }
-        setLiveMatches(prev => finishList(mergeUncovered(prev, [...koreanMatches])));
-        setIsInitialLoad(false);
-        lastPublishAtRef.current = Date.now();
-        notifyListReady();
-        // 다음 콜드 스타트에서 즉시 그릴 수 있도록 완성본만 저장한다.
-        // quick 회차(어제~내일)는 저장하지 않는다 — 좁은 목록을 캐시에 넣으면
-        // 다음 부팅이 반쪽짜리 화면으로 시작한다. 전체 범위 회차가 800ms 뒤에
-        // 이어지므로 그때 온전한 목록이 저장된다.
-        if (!quick) { saveCachedMatches(koreanMatches); shareHomeList(koreanMatches); }
+        // 더 새 공유 목록이 이미 깔렸으면(superseded) 반영·저장·공유를 모두 건너뛴다.
+        if (!superseded()) {
+          setLiveMatches(prev => finishList(mergeUncovered(prev, [...koreanMatches])));
+          setIsInitialLoad(false);
+          lastPublishAtRef.current = Date.now();
+          notifyListReady();
+          // 다음 콜드 스타트에서 즉시 그릴 수 있도록 완성본만 저장한다.
+          // quick 회차(어제~내일)는 저장하지 않는다 — 좁은 목록을 캐시에 넣으면
+          // 다음 부팅이 반쪽짜리 화면으로 시작한다. 전체 범위 회차가 800ms 뒤에
+          // 이어지므로 그때 온전한 목록이 저장된다.
+          if (!quick) { saveCachedMatches(koreanMatches); shareHomeList(koreanMatches); }
+        }
 
         // Save manual baseline once per player (first run for that player) so we can
         // rebuild totals each refresh by adding contributions from finished matches
@@ -13372,6 +13466,9 @@ function App() {
           if (bootHoldRef.current.active) bootHoldRef.current.syncPending = true;
           else setSyncing(false);
         }
+        // 방금 화면이 새 목록으로 바뀌었다 → 도는 중에 복귀해 곧바로 이어지는 회차(rerun)는
+        // 갱신 표시 없이 조용히 돈다(실측: 이미 새 점수가 떴는데 '불러오는 중' 바가 뒤늦게 뜸).
+        if (!bootHoldRef.current.active && contentFresh()) setQuiet(true);
       }
       if (cancelled) return;
       const wasFirst = firstRun;
@@ -13390,6 +13487,8 @@ function App() {
     // 백그라운드에선 폴링 타이머도 지연돼 한동안 낡은 정보가 남아 있었다.
     const STALE_MS = 60 * 1000;
     const SYNC_STALE_MS = 15 * 1000;   // 조용한 갱신 표시 기준 — 이보다 짧은 전환은 조용히
+    const SNAP_PULL_MS = 90 * 1000;    // 화면 내용이 이보다 낡았으면 복귀 때 공유 홈 목록도 받는다
+    let snapPull = null;               // 진행 중인 공유 홈 목록 요청(겹쳐 부르지 않게)
     const onVisible = () => {
       if (cancelled || document.visibilityState !== 'visible') return;
       clearTimeout(timeoutId);   // 예약된 폴링과 중복 실행 방지
@@ -13399,6 +13498,22 @@ function App() {
       const pp = fetchLivePatchEdge().then(p => p || fetchLivePatch());
       livePatchPRef.current = pp;
       pp.then(p => { if (!cancelled) applyLivePatchNow(p); });
+      // 화면 내용이 5분 안의 것이면 갱신 표시 없이 조용히 맞춘다(quiet). 1분 30초 넘게 낡았으면
+      // 공유 홈 목록(다른 기기가 방금 끝낸 완성본)도 묻는다 — 화면보다 1분 넘게 새것이 있을 때만
+      // 내려오고, 오면 바로 깐다(noteHomeList → adoptHomeList). 이 기기의 조립(몇 초)을 기다리지
+      // 않는다. 5분 넘게 낡았어도 공유 목록이 곧 올 수 있으니 0.8초까지는 갱신 표시를 미룬다
+      // (깜빡임 방지).
+      const pullSnap = Date.now() - contentAt() > SNAP_PULL_MS;
+      setQuiet(contentFresh() || pullSnap);
+      if (pullSnap) {
+        if (!snapPull) {
+          snapPull = fetchHomeList(contentAt() + 60 * 1000)
+            .then(v => { if (!cancelled) noteHomeList(v); })
+            .finally(() => { snapPull = null; });
+        }
+        Promise.race([snapPull, new Promise(r => setTimeout(r, 800))])
+          .then(() => { if (!cancelled) setQuiet(contentFresh()); });
+      }
       // 오래 백그라운드에 있었다면 낡은 정보를 말없이 두지 않는다. 다만 이미
       // 보여줄 내용이 있으면 스켈레톤으로 되돌리지 않고(내용이 사라지는 게 더
       // 나쁘다) 상단 갱신 바로 '지금 새로 받는 중'임을 알린다.
@@ -14795,11 +14910,11 @@ function App() {
     <ToastCtx.Provider value={showToast}>
     <ExplainCtx.Provider value={setExplain}>
     <JumakCtx.Provider value={jumakCtxValue}>
-    <SyncCtx.Provider value={syncing}>
+    <SyncCtx.Provider value={syncing && !quiet}>
     <div style={{ '--acc': tweaks.accentColor, fontFamily:"-apple-system, 'Apple SD Gothic Neo', system-ui, sans-serif", WebkitFontSmoothing:'antialiased' }}>
       {/* 캐시로 낡은 내용을 먼저 보여주는 동안 '갱신 중'임을 분명히 알린다.
           스켈레톤이 떠 있는 진짜 첫 로드에는 띄우지 않는다. */}
-      <RefreshBar show={refreshing && !isInitialLoad && liveMatches.length > 0}/>
+      <RefreshBar show={refreshing && !quiet && !isInitialLoad && liveMatches.length > 0}/>
       <IOSDevice dark={true} width={deviceDimensions.width} height={deviceDimensions.height}>
         {/* 네이티브 리퀴드 글래스 탭바는 웹뷰 위에 떠 있는 UIKit 뷰라, 웹은 그 높이를
             모른다(네이티브가 알려주게 하려면 Swift 변경 = 네이티브 빌드가 필요).
@@ -15009,8 +15124,7 @@ function mountApp() {
 // 동안 최대 0.3초만 기다린다(늦으면 캐시로 먼저 그리고 패치는 도착 즉시 얹는다).
 // 캐시가 없으면 어차피 스켈레톤이라 기다리지 않는다.
 // 로컬 캐시가 없거나 공유 홈 목록보다 낡았으면 공유 목록을 로컬 캐시로 깔고 그린다
-// (첫 설치·오래 안 연 경우에도 스켈레톤 없이 바로 내용이 뜬다). 스플래시가 떠 있는 동안
-// 캐시가 있으면 최대 0.3초, 없으면 최대 0.8초만 기다린다.
+// (첫 설치·오래 안 연 경우에도 스켈레톤 없이 바로 내용이 뜬다). 기다리는 시간은 아래 참고.
 let hasMatchCache = false, localAt = 0;
 try { const c = JSON.parse(localStorage.getItem(MATCH_CACHE_KEY) || 'null'); hasMatchCache = !!c; localAt = c?.at || 0; } catch (e) {}
 {
@@ -15025,8 +15139,13 @@ try { const c = JSON.parse(localStorage.getItem(MATCH_CACHE_KEY) || 'null'); has
   };
   // 캐시가 있어도 0.6초까지는 패치를 기다린다 — 패치에 실린 출전 정보(u)로 첫 화면부터
   // 끝난 경기의 출전 기록을 맞춰 그린다(제보: '열었을 때 아예 갱신된 정보로').
-  const wait = hasMatchCache ? 600 : 800;
-  Promise.race([Promise.all([window.__livePatchP, window.__homeListP]), new Promise(r => setTimeout(r, wait))]).then(mountOnce, mountOnce);
+  // 로컬 캐시가 5분 안이면 공유 목록은 기다릴 이유가 없다(패치만 기다린다). 낡았거나 없으면
+  // 공유 목록까지 최대 1초 — 몇 시간 전 화면을 먼저 그렸다가 바꾸는 것보다 스플래시가 조금
+  // 더 떠 있는 편이 낫다. 그래도 늦으면 캐시로 그리고, 도착하는 즉시 App 이 갈아 끼운다.
+  const localFresh = localAt > 0 && Date.now() - localAt <= CONTENT_FRESH_MS;
+  const wait = localFresh ? 600 : 1000;
+  const need = localFresh ? window.__livePatchP : Promise.all([window.__livePatchP, window.__homeListP]);
+  Promise.race([need, new Promise(r => setTimeout(r, wait))]).then(mountOnce, mountOnce);
 }
 </script>
 <div id="root"></div>
