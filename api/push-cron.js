@@ -262,6 +262,23 @@ function hasBatchim(str) {
 const josa = (str, withBatchim, withoutBatchim) => (hasBatchim(str) ? withBatchim : withoutBatchim);
 /** 라인업 발표: 같은 경기의 다른 우리 선수 팀 명단을 킥오프 이만큼 전까지 기다려 한 알림으로 모은다 */
 const LINEUP_HOLD_MS = 45 * 60 * 1000;
+/** 라인업 발표 감시를 킥오프 이만큼 전부터 시작한다(리그마다 60~75분 전 발표) */
+const LINEUP_WATCH_MS = 80 * 60 * 1000;
+// 축구 크론이 볼 날짜(UTC 기준 오늘에서 며칠 떨어졌는지).
+//  · 오늘은 항상.
+//  · 어제는 UTC 오전(08시 전)에만 — 늦게 끝난 경기의 결과 알림용이라 하루 종일 볼 이유가 없다
+//    (2분마다 1콜 = 하루 720콜 낭비).
+//  · 내일은 UTC 자정까지 LINEUP_WATCH_MS(80분) 안쪽일 때만(22:40~). UTC 00:00~01:20 에 시작하는
+//    경기(한국 09:00~10:20 — 미국 동부 저녁 MLS 등)는 라인업 감시 창이 자정 전에 열리는데, 오늘
+//    목록만 보면 자정이 지나야 그 경기가 보여서 라인업 알림이 최대 80분 늦었다. 라이브 패치에도
+//    안 실려 앱이 그 시간대에 '곧 시작할 경기를 서버가 모른다'고 보고 로딩 표시를 띄웠다.
+//    내일 목록도 오늘과 같은 캐시(sf_cache, 3분)를 거치므로 AF 호출은 하루 최대 약 20콜 는다.
+function soccerDateOffsets(now = new Date()) {
+  const mins = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const offs = now.getUTCHours() < 8 ? [-1, 0] : [0];
+  if (mins >= 24 * 60 - LINEUP_WATCH_MS / 60000) offs.push(1);
+  return offs;
+}
 // e.g. "손흥민, 황희찬가" / "이강인이" — attaches 이/가 after the last listed name.
 const namesWithJosa = (names) => {
   const joined = names.join(', ');
@@ -770,10 +787,8 @@ async function collectSoccer(events, liveStates, patch = null) {
   const ymd = (off) => new Date(Date.now() + off * 86400000).toISOString().slice(0, 10);
   const seenFixtures = new Set(); // a fixture can appear in both date responses
 
-  // 어제 날짜는 UTC 오전에만 본다. 늦게 끝난 경기의 결과 알림을 잡기 위한
-  // 것이라 하루 종일 조회할 이유가 없다(2분마다 1콜 = 하루 720콜 낭비).
-  const utcHour = new Date().getUTCHours();
-  const dates = utcHour < 8 ? [ymd(-1), ymd(0)] : [ymd(0)];
+  // 오늘 + (UTC 오전엔) 어제 + (UTC 자정 80분 전부터는) 내일 — soccerDateOffsets 참고.
+  const dates = soccerDateOffsets().map(ymd);
 
   // 날짜별 경기 목록은 앱도 sf_cache 에 채운다 — 같은 캐시를 읽어 중복 조회를
   // 없앤다. 오늘 목록은 3분이면 충분히 신선하다(상태 변화는 경기별 조회로 본다).
@@ -850,7 +865,7 @@ async function collectSoccer(events, liveStates, patch = null) {
         // (경기 시작 전이므로 어차피 알림은 없다 — 아래 continue 는 그대로 탄다.)
         if (isNationalMatch) continue;
         const til = new Date(fx.fixture.date).getTime() - Date.now();
-        const inWindow = (st === 'NS' || st === 'TBD') && til > 0 && til <= 80 * 60 * 1000;
+        const inWindow = (st === 'NS' || st === 'TBD') && til > 0 && til <= LINEUP_WATCH_MS;
         if (inWindow && !(await alreadyLogged(`af-lineup-done-${fid}`))) {
           const lu = await afGet(`/fixtures/lineups?fixture=${fid}`);
           let teams = lu?.response || [];
@@ -1465,6 +1480,7 @@ module.exports.isVarGoalCancelled = isVarGoalCancelled;
 module.exports.patchFx = patchFx;
 module.exports.carryPlayerInfo = carryPlayerInfo;
 module.exports.preLineupMap = preLineupMap;
+module.exports.soccerDateOffsets = soccerDateOffsets;
 module.exports.overlayLiveFixtures = overlayLiveFixtures;
 // 응원방 피드(api/cheer-feed.js)가 같은 선수 표·대표팀·차출 명단·팀명 규칙을 쓴다(복제 금지).
 module.exports.PLAYERS = PLAYERS;
