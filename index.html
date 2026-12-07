@@ -2242,13 +2242,17 @@ function lpAddMissing(matches, patch, transform, opts = {}) {
 //  · 진행 중 경기의 우리 선수 출전 상태가 패치가 아는 것(선발·교체 투입·교체 아웃)과 같다
 //  · 축구(AF)가 아닌 경기(야구 등)는 최근에 시작했다면 끝나 있어야 한다 — 타석 기록은 패치에 없다
 const LP_COVER_MAX_AGE_MS = 5 * 60 * 1000;
+// 판정이 거짓이면 이유를 lpCovers.why 에 남긴다(실기기 부팅 계측 coverWhy·시험용). 경기 id 외 개인정보 없음.
 function lpCovers(matches, patch, transform, opts = {}) {
-  if (!patch || !Array.isArray(matches) || !matches.length) return false;
+  const no = (why) => { lpCovers.why = why; return false; };
+  lpCovers.why = null;
+  if (!patch) return no('no-patch');
+  if (!Array.isArray(matches) || !matches.length) return no('no-list');
   const now = opts.now || Date.now(), since = opts.since || 0;
   const cronAt = lpCronAt(patch);
-  if (!cronAt || now - cronAt > LP_COVER_MAX_AGE_MS) return false;
-  if (applyLivePatch(matches, patch, { since, now }) !== matches) return false;
-  if (lpAddMissing(matches, patch, transform, { since, now }) !== matches) return false;
+  if (!cronAt || now - cronAt > LP_COVER_MAX_AGE_MS) return no('patch-old');
+  if (applyLivePatch(matches, patch, { since, now }) !== matches) return no('patch-changes');
+  if (lpAddMissing(matches, patch, transform, { since, now }) !== matches) return no('patch-adds');
   const fatMs = Date.parse(patch.fat) || 0;
   const fatFresh = !!fatMs && cronAt - fatMs <= 6 * 60 * 1000;
   const pending = (kp) => !!kp && !kp.isTeam &&
@@ -2260,15 +2264,15 @@ function lpCovers(matches, patch, transform, opts = {}) {
     const soccerAf = m.source === 'apifootball';
     const covered = soccerAf && fatFresh && !!(patch.fixtures && patch.fixtures[m.id]);
     if (ko > now) {
-      if (soccerAf && ko - now <= 75 * 60 * 1000 && !covered) return false;
+      if (soccerAf && ko - now <= 75 * 60 * 1000 && !covered) return no(`soon-uncovered:${m.id}`);
       continue;
     }
     const fin = isFinalStatus(m.status) || !!m.isTimedOut;
-    if (!fin && !covered) return false;
+    if (!fin && !covered) return no(`started-uncovered:${m.id}`);
     if (!matchHasStarted(m)) continue;             // 킥오프가 늦어지는 중(패치가 NS 라고 확인)
     const kps = (m.koreanPlayers || [m.koreanPlayer]).filter(Boolean);
-    if (kps.some(pending)) return false;
-    if (fin && kps.some(kp => !kp.isTeam && LP_LIVE_KP_EV.has(kp.event))) return false;
+    if (kps.some(pending)) return no(`pending:${m.id}`);
+    if (fin && kps.some(kp => !kp.isTeam && LP_LIVE_KP_EV.has(kp.event))) return no(`final-live-ev:${m.id}`);
     // 진행 중: 패치가 아는 출전 상태(교체 투입·아웃)와 화면이 다르면 전체 갱신이 바꿀 수 있다.
     const f = (!fin && covered) ? patch.fixtures[m.id] : null;
     if (f && f.u && LP_LIVE.has(f.s)) {
@@ -2276,7 +2280,7 @@ function lpCovers(matches, patch, transform, opts = {}) {
         if (kp.isTeam) continue;
         const afId = kp.apiFootballId ?? ALL_PLAYERS.find(p => p.name === kp.name)?.apiFootballId;
         const lu = afId != null ? lpLineupEvent(f.u[afId], true, false) : null;
-        if (lu && lu.event !== kp.event) return false;
+        if (lu && lu.event !== kp.event) return no(`live-mismatch:${m.id}`);
       }
     }
   }
@@ -11684,6 +11688,18 @@ function App() {
   // 지금 쓰는 패치(window.__livePatch)의 at — 패치가 바뀌면 '목록 + 패치가 지금 내용인가'를
   // 다시 판단한다(아래 patchCoversAt). 패치가 목록을 하나도 안 바꿔도 판단은 달라질 수 있다.
   const [patchSeq, setPatchSeq] = React.useState(() => window.__livePatch?.atMs || 0);
+  // 실행 직후 서버 패치가 아직 오는 중이면(마운트 게이트보다 늦음) 갱신 표시를 잠깐(최대 2초)
+  // 미룬다 — 도착한 패치로 화면이 지금 내용이 되면(patchCoversAt) 아예 띄울 필요가 없다.
+  // 패치가 와도 못 덮으면 그때 뜬다. (window.__livePatch: undefined = 응답 전, null = 없음)
+  const [patchWait, setPatchWait] = React.useState(() => window.__livePatch === undefined);
+  React.useEffect(() => {
+    if (!patchWait) return;
+    let alive = true;
+    const done = () => { if (alive) setPatchWait(false); };
+    const t = setTimeout(done, 2000);
+    Promise.resolve(window.__livePatchP).then(done, done);
+    return () => { alive = false; clearTimeout(t); };
+  }, []);
   const [liveMatches, setLiveMatchesRaw] = React.useState(() => {
     const boot = bootCacheRef.current;
     if (!boot) return [];
@@ -11697,7 +11713,9 @@ function App() {
   // 전체 범위 기본 목록 → 완성본 → 시즌 스탯·부상 보강)이 도착할 때마다 그리면 화면이
   // 여러 번 튄다. 그 사이의 변경은 화면에 내보내지 않고 모아 두었다가, 첫 전체 범위
   // 갱신이 끝나면(또는 상한 15초·당겨서 새로고침) 한 번에 반영한다. 이후 폴링은 그대로.
-  const bootHoldRef = React.useRef({ active: false, done: false, value: null, timer: null, syncPending: false });
+  // shownAt: 보류 중 화면에 떠 있는 목록의 데이터 시각(보류를 켤 때·공유 목록을 깔 때 정한다) —
+  // 보류 중에도 화면에 바로 얹는 서버 패치와 '목록 + 패치' 판단(patchCoversAt)의 기준이다.
+  const bootHoldRef = React.useRef({ active: false, done: false, value: null, timer: null, syncPending: false, shownAt: 0 });
   const setLiveMatches = React.useCallback((u) => {
     const h = bootHoldRef.current;
     if (h.active) { h.value = typeof u === 'function' ? u(h.value) : u; return; }
@@ -11770,6 +11788,7 @@ function App() {
     if (!bootHasCache && !lastPublishAtRef.current && !snapAdoptedRef.current) return;
     h.active = true;
     h.value = liveMatches;
+    h.shownAt = contentAt();
     h.timer = setTimeout(releaseBootHold, 15000);
   }, [liveMatches, releaseBootHold]);
   // 서버 라이브 패치를 지금 목록에 얹는다. 목록이 패치보다 새것이면(방금 전체 갱신이
@@ -11793,9 +11812,20 @@ function App() {
     const fresh = p.atMs !== livePatchAppliedRef.current;
     livePatchAppliedRef.current = p.atMs;
     const tf = transformAfRef.current;
-    setLiveMatches(prev => {
-      const patched = fresh ? applyLivePatch(prev, p, { since }) : prev;
-      const next = lpAddMissing(patched, p, tf, { since });
+    const patchWith = (prev, at) => lpAddMissing(fresh ? applyLivePatch(prev, p, { since: at }) : prev, p, tf, { since: at });
+    // 실행 직후 보류 중이어도 패치는 화면 목록에 바로 얹는다(보류 버퍼에도 얹는다). 보류는 조립
+    // 중간 결과를 숨기려는 것이지 서버 패치(경기별 완결된 값)를 늦추려는 게 아니다. 예전엔 마운트
+    // 게이트보다 늦게 온 패치·더 새 엣지 패치(진행 중 경기)가 버퍼에만 쌓여, 화면은 낡은 채로
+    // '목록 + 패치' 판단이 어긋나 첫 갱신이 끝날 때까지 스피너가 돌았다(제보: 들어가면 잠깐 돈다).
+    // 화면 목록은 그 목록의 데이터 시각(shownAt) 기준, 버퍼는 조립 결과 시각(contentAt) 기준이다.
+    const h = bootHoldRef.current;
+    if (h.active) {
+      h.value = patchWith(h.value, since);
+      setLiveMatchesRaw(prev => patchWith(prev, h.shownAt));
+      return;
+    }
+    setLiveMatchesRaw(prev => {
+      const next = patchWith(prev, since);
       if (!(prev && prev.length) && next && next.length) seededFromPatchRef.current = true;
       return next;
     });
@@ -11842,7 +11872,7 @@ function App() {
     // (fetchLiveMatches 의 superseded)가 채택 뒤에 시작한 회차까지 막지 않도록.
     snapAtRef.current = Math.min(v.at, Date.now());
     snapAdoptedRef.current = true;
-    if (h.active) h.value = next;
+    if (h.active) { h.value = next; h.shownAt = snapAtRef.current; }
     setLiveMatchesRaw(next);
     setIsInitialLoad(false);
     if (fresh) { setQuiet(true); setRefreshing(false); }
@@ -13605,7 +13635,7 @@ function App() {
       // 공유 홈 목록(다른 기기가 방금 끝낸 완성본)도 묻는다 — 화면보다 1분 넘게 새것이 있을 때만
       // 내려오고, 오면 바로 깐다(noteHomeList → adoptHomeList). 이 기기의 조립(몇 초)을 기다리지
       // 않는다. 5분 넘게 낡았어도 공유 목록이나 패치(목록 + 패치로 지금 내용이 되면 표시가 필요
-      // 없다 — patchCoversAt)가 곧 올 수 있으니 0.8초까지는 갱신 표시를 미룬다(깜빡임 방지).
+      // 없다 — patchCoversAt)가 곧 올 수 있으니 둘 다 올 때까지(최대 2초) 갱신 표시를 미룬다(깜빡임 방지).
       const pullSnap = Date.now() - contentAt() > SNAP_PULL_MS;
       setQuiet(contentFresh() || pullSnap);
       if (pullSnap) {
@@ -13614,7 +13644,7 @@ function App() {
             .then(v => { if (!cancelled) noteHomeList(v); })
             .finally(() => { snapPull = null; });
         }
-        Promise.race([Promise.all([snapPull, pp]), new Promise(r => setTimeout(r, 800))])
+        Promise.race([Promise.all([snapPull, pp]), new Promise(r => setTimeout(r, 2000))])
           .then(() => { if (!cancelled) setQuiet(contentFresh()); });
       }
       // 오래 백그라운드에 있었다면 낡은 정보를 말없이 두지 않는다. 다만 이미
@@ -13945,11 +13975,27 @@ function App() {
   //  · 패치로만 채운 목록(전체 갱신 전, 기준 시각 0)은 일정 전체가 아니라서 제외한다.
   const patchCoversAt = React.useMemo(() => {
     const p = window.__livePatch;
-    const since = bootHoldRef.current.active ? (snapAtRef.current || 0) : contentAt();
-    if (!p || !since) return 0;
-    return lpCovers(liveMatches, p, transformAfRef.current, { since }) ? lpCronAt(p) : 0;
+    const h = bootHoldRef.current;
+    const since = h.active ? (h.shownAt || 0) : contentAt();
+    if (!p || !since) { window.__lpCoversWhy = p ? 'no-since' : 'no-patch'; return 0; }
+    const ok = lpCovers(liveMatches, p, transformAfRef.current, { since });
+    window.__lpCoversWhy = ok ? null : lpCovers.why;
+    return ok ? lpCronAt(p) : 0;
   }, [liveMatches, patchSeq]);
-  const quietNow = quiet || (patchCoversAt > 0 && Date.now() - patchCoversAt <= LP_COVER_MAX_AGE_MS);
+  const quietNow = quiet || patchWait || (patchCoversAt > 0 && Date.now() - patchCoversAt <= LP_COVER_MAX_AGE_MS);
+  // 실기기 부팅 계측: 갱신 표시(스피너)가 켜진·꺼진 시각과 그때 '목록 + 패치' 판단이 거짓인 이유.
+  const syncShown = syncing && !quietNow;
+  React.useEffect(() => {
+    const M = window.__bootM;
+    if (!M || M.sent) return;
+    const t = Math.round(performance.now());
+    if (syncShown && M.syncOnMs == null) {
+      M.syncOnMs = t;
+      // 판정은 참이었는데 그 패치가 5분을 넘긴 경우(새 패치가 안 옴 — 크론 멈춤·요청 실패)는 'patch-old'.
+      M.coverWhy = window.__lpCoversWhy || (patchCoversAt ? 'patch-old' : null);
+    }
+    else if (!syncShown && M.syncOnMs != null && M.syncOffMs == null) M.syncOffMs = t;
+  }, [syncShown]);
 
   const transformESPNEvent = (event, sport, league = '') => {
     const comp = event.competitions[0];
@@ -15178,6 +15224,8 @@ function hideSplashWhenPainted() {
           const id = localStorage.getItem('jumo_device_id') || 'anon';
           M.listReadyMs = window.__bootListReadyMs || null;
           M.ver = typeof appVersionLabel === 'function' ? appVersionLabel() : '';
+          try { M.ota = localStorage.getItem('jumo.ota.v') || null; } catch (e) {}
+          M.sent = true;
           SB.from('sf_cache').upsert({ date: `boot-metrics-${id}`, events: M, updated_at: new Date().toISOString() }).then(() => {}, () => {});
         } catch (e) {}
       }, 10000);
