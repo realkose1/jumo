@@ -8807,11 +8807,12 @@ function loadSeasonStatus() {
   try { const v = JSON.parse(localStorage.getItem(SEASON_STATUS_LS) || 'null'); return v && v.players ? v : null; } catch (e) { return null; }
 }
 function fetchSeasonStatus() {
-  return fetch(`${SB_URL}/rest/v1/sf_cache?select=events&date=eq.season-status`,
+  // 행에는 서버용 팀별 상세(teams)도 있다 — 앱은 선수별 판정(players, ~1.5KB)만 받는다.
+  return fetch(`${SB_URL}/rest/v1/sf_cache?select=at:events->at,players:events->players&date=eq.season-status`,
     { headers: { apikey: SB_ANON, Authorization: 'Bearer ' + SB_ANON }, cache: 'no-store' })
     .then(r => r.ok ? r.json() : null)
     .then(rows => {
-      const v = Array.isArray(rows) ? rows[0]?.events : null;
+      const v = Array.isArray(rows) ? rows[0] : null;
       if (!v || !v.players) return null;
       const out = { at: v.at, players: v.players, gotAt: Date.now() };
       try { localStorage.setItem(SEASON_STATUS_LS, JSON.stringify(out)); } catch (e) {}
