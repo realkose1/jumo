@@ -603,7 +603,8 @@ async function lineupSquad(fid, espnFallback = null, involved = []) {
 // 경기가 라이브일 때의 live=all 1콜뿐 — overlayLiveFixtures).
 // 앱은 이 행 하나만 받아(수 KB) 캐시 위에 얹는다 — index.html applyLivePatch.
 //   at: 실행 시각(크론 생존 판정) · fat/gat: 축구/야구 데이터를 실제로 확보한 시각
-//   fixtures[afFixtureId] = { s, el, h, a, ko, p: { [afPlayerId]: { g, a } }, u, fx }
+//   fixtures[afFixtureId] = { s, el, h, a, ko, p: { [afPlayerId]: { g, a, r? } }, u, fx }
+//     p.r: 진행 중·종료 경기의 우리 선수 평점(AF games.rating, 소수 둘째 자리). 뛴 선수만.
 //     u: { [afPlayerId]: { r: 's'|'b'|'x', i?, o? } } — 진행 중·종료 경기의 우리 선수 출전 정보
 //        (선발·벤치·명단 제외, 교체 투입·아웃 분). 라인업을 알 때만.
 //     l: { [afPlayerId]: 's'|'b'|'x' } — 시작 전 경기의 발표된 라인업(선발·벤치·명단 제외).
@@ -648,6 +649,21 @@ async function carryFinalPlayerInfo(patch) {
     const prev = Array.isArray(rows) ? rows[0]?.events?.fixtures : null;
     carryPlayerInfo(patch, prev);
   } catch (e) { /* 다음 실행이 다시 시도한다 */ }
+}
+// fixtures?id= 응답의 선수 기록에서 우리 선수 평점(r)을 뽑아 pm(골·도움 맵)에 붙인 항목들을
+// 돌려준다. 평점은 뛴 선수만 있다(벤치·명단 제외는 null). 끝난 경기는 af-done 뒤로 다시 받지
+// 않으므로 carryPlayerInfo 가 p 째로 이어 싣는다.
+function ratingMap(fxr, pm = {}) {
+  const out = {};
+  for (const t of (fxr && fxr.players) || []) {
+    for (const e of t.players || []) {
+      const id = e.player?.id;
+      const r = parseFloat(e.statistics?.[0]?.games?.rating);
+      if (!SOCCER_AF_IDS.has(id) || !(r > 0)) continue;
+      out[id] = { ...(pm[id] || { g: 0, a: 0 }), r: Math.round(r * 100) / 100 };
+    }
+  }
+  return out;
 }
 // 라인업 알림 판정(decided: [{ p, status: 'start'|'bench'|'out' }]) → 패치의 l 맵.
 function preLineupMap(decided) {
@@ -979,7 +995,17 @@ async function collectSoccer(events, liveStates, patch = null) {
       // nationalMatchEvents() 로 팀 단위 방송을 만든다.)
 
       // Per-play events — matched by API-Football player id (exact, no name fuzz).
-      const evd = await afGet(`/fixtures/events?fixture=${fid}`);
+      // fixtures?id= 로 받는다 — 같은 1콜에 이벤트(/fixtures/events 응답과 같은 배열)와 선수
+      // 기록(평점)이 함께 온다(2026-12-08 실측: 이벤트 20건 동일). 평점을 라이브 패치에 실어
+      // 앱이 실행 직후부터 보여준다 — 예전엔 앱 전체 갱신이 끝나야 떴다(제보). AF 호출 수는 같다.
+      // 실패(null·errors)는 예전 이벤트 호출 실패와 똑같이 다룬다. 응답 모양이 다르면 예전 경로로.
+      const fxd = await afGet(`/fixtures?id=${fid}`);
+      const fxr = Array.isArray(fxd?.response) ? fxd.response[0] : null;
+      const fxErrs = fxd?.errors;
+      const fxFailed = !fxd || (Array.isArray(fxErrs) ? fxErrs.length > 0 : Object.keys(fxErrs || {}).length > 0);
+      const evd = (fxr && Array.isArray(fxr.events)) ? { response: fxr.events }
+        : fxFailed ? fxd
+        : await afGet(`/fixtures/events?fixture=${fid}`);
 
       // 라이브 패치: 우리 선수 골·도움(앱 상세 계산과 같은 규칙 — 자책골·실축 PK 제외).
       // 이벤트를 받은 회차에만 싣는다(p 가 없으면 앱은 기존 값을 그대로 둔다).
@@ -993,6 +1019,7 @@ async function collectSoccer(events, liveStates, patch = null) {
           if (ev.detail !== 'Own Goal') bump(ev.player?.id, 'g');
           if (ev.assist?.id) bump(ev.assist.id, 'a');
         }
+        Object.assign(pm, ratingMap(fxr, pm));
         if (Object.keys(pm).length) patch.fixtures[fid].p = pm;
         // 우리 선수 출전 정보(u) — 위 라인업(lineupSquad, 캐시라 추가 AF 호출 없음)과 교체
         // 이벤트로 판정한다. 앱은 실행 직후 캐시 목록의 경기 전 값('출전 예상')을 전체 갱신이
@@ -1479,6 +1506,7 @@ module.exports.stableKey = stableKey;
 module.exports.isVarGoalCancelled = isVarGoalCancelled;
 module.exports.patchFx = patchFx;
 module.exports.carryPlayerInfo = carryPlayerInfo;
+module.exports.ratingMap = ratingMap;
 module.exports.preLineupMap = preLineupMap;
 module.exports.soccerDateOffsets = soccerDateOffsets;
 module.exports.overlayLiveFixtures = overlayLiveFixtures;

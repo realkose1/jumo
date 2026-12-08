@@ -1894,6 +1894,11 @@ function lpLineupAdvance(kp, f) {
   return (lu && next.includes(lu.event)) ? { ...kp, event: lu.event } : kp;
 }
 
+// 패치 p 항목의 평점(r, push-cron ratingMap) → 화면 표기('6.7'). 상세와 같은 자리수.
+function lpRating(pp) {
+  const r = pp && pp.r != null ? Number(pp.r) : NaN;
+  return Number.isFinite(r) && r > 0 ? r.toFixed(1) : null;
+}
 function lpSoccer(m, f, now, advance = false) {
   const koMs = Date.parse(f.ko || m.fullDate) || 0;
   const rawLive = LP_LIVE.has(f.s), rawFin = LP_FINAL.has(f.s);
@@ -1938,6 +1943,13 @@ function lpSoccer(m, f, now, advance = false) {
     if (pp && ((kp.matchGoals || 0) !== (pp.g || 0) || (kp.matchAssists || 0) !== (pp.a || 0))) {
       out = { ...out, matchGoals: pp.g || 0, matchAssists: pp.a || 0 };
       goalsChanged.push(out);
+    }
+    // 평점: 목록에 없을 때(경기 전·경기 중에 저장된 캐시), 경기 중이던 목록을 방금 끝난 것으로
+    // 마감할 때, 진행 중인데 목록이 한참 낡았을 때만 패치 값으로. 평소엔 상세가 받은 값을 둔다 —
+    // 둘이 번갈아 덮으면 숫자가 깜빡인다. 예전엔 전체 갱신이 끝나야 평점이 떴다(제보).
+    const rs = (live || fin) ? lpRating(pp) : null;
+    if (rs && rs !== out.sfRating && (!out.sfRating || (fin && !wasFinal) || (live && advance))) {
+      out = { ...out, sfRating: rs };
     }
     // 방금 끝난 경기인데 아직 경기 중 문구면 — 크론의 최종 출전 정보(f.u: 선발·교체 분)가 있으면
     // 상세와 같은 규칙으로 마감하고(풀타임·N분 출전·미출전), 없으면 뛰던 선수만 '출전 완료'로.
@@ -2022,12 +2034,15 @@ function lpFloor(matches, patch, opts = {}) {
     let lineupChanged = false;
     const nLive = !!n.live, nFin = isFinalStatus(n.status) || !!n.isTimedOut;
     const floorKp = (orig) => {
-      const kp = lpLineupKp(orig, f, nLive, nFin);
+      let kp = lpLineupKp(orig, f, nLive, nFin);
       if (kp !== orig) lineupChanged = true;
       if (!kp || kp.isTeam || !f.p) return kp;
-      if (kp.lineupConfirmed !== undefined && kp.event !== '확인 불가') return kp;   // 상세가 이미 셌다
       const afId = kp.apiFootballId ?? ALL_PLAYERS.find(p => p.name === kp.name)?.apiFootballId;
       const pp = afId != null ? f.p[afId] : null;
+      // 평점 바닥값: 상세 전 기본 목록엔 평점이 없다 — 상세가 올 때까지 패치 값을 깐다(있으면 안 건드림).
+      const rs = (nLive || nFin) ? lpRating(pp) : null;
+      if (rs && !kp.sfRating) { kp = { ...kp, sfRating: rs }; lineupChanged = true; }
+      if (kp.lineupConfirmed !== undefined && kp.event !== '확인 불가') return kp;   // 상세가 이미 셌다
       if (!pp) return kp;
       const g = Math.max(kp.matchGoals || 0, pp.g || 0), a = Math.max(kp.matchAssists || 0, pp.a || 0);
       if (g === (kp.matchGoals || 0) && a === (kp.matchAssists || 0)) return kp;

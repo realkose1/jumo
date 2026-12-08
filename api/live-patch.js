@@ -140,7 +140,8 @@ async function refreshScorers(prev, next) {
       const j = r.ok ? await r.json() : null;
       if (!Array.isArray(j?.response)) continue;
       const p = {};
-      for (const pid of Object.keys(f.p)) p[pid] = { g: 0, a: 0 };
+      // 평점(r) 등 골·도움 밖의 값은 크론이 실은 그대로 둔다.
+      for (const pid of Object.keys(f.p)) p[pid] = { ...f.p[pid], g: 0, a: 0 };
       for (const ev of j.response) {
         if (ev.type !== 'Goal' || ev.detail === 'Missed Penalty') continue;
         const sc = ev.player?.id != null ? String(ev.player.id) : null;
