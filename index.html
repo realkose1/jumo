@@ -8796,8 +8796,64 @@ function SuggestPlayersBanner({ followed, onToggleFollow, onAdd, sportFeeds, fil
   );
 }
 
+// ─── 시즌 종료 배지 ─────────────────────────────────────────────
+// 서버(push-cron collectSeasonStatus)가 팀마다 '마지막 공식 경기'와 '다음 공식 경기'를 보고
+// 시즌이 끝났는지 판정해 sf_cache 'season-status' 한 행(수백 바이트)에 둔다 — 플레이오프에서
+// 떨어진 MLS 팀, 월드시리즈가 끝난 MLB 팀은 종료, 겨울 휴식기는 아님. 앱은 기기에 저장해 두고
+// 3시간마다 다시 받는다.
+const SEASON_STATUS_LS = 'jumo_season_status';
+const SEASON_STATUS_TTL = 3 * 60 * 60 * 1000;
+function loadSeasonStatus() {
+  try { const v = JSON.parse(localStorage.getItem(SEASON_STATUS_LS) || 'null'); return v && v.players ? v : null; } catch (e) { return null; }
+}
+function fetchSeasonStatus() {
+  // 행에는 서버용 팀별 상세(teams)도 있다 — 앱은 선수별 판정(players, ~1.5KB)만 받는다.
+  return fetch(`${SB_URL}/rest/v1/sf_cache?select=at:events->at,players:events->players&date=eq.season-status`,
+    { headers: { apikey: SB_ANON, Authorization: 'Bearer ' + SB_ANON }, cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(rows => {
+      const v = Array.isArray(rows) ? rows[0] : null;
+      if (!v || !v.players) return null;
+      const out = { at: v.at, players: v.players, gotAt: Date.now() };
+      try { localStorage.setItem(SEASON_STATUS_LS, JSON.stringify(out)); } catch (e) {}
+      return out;
+    })
+    .catch(() => null);
+}
+function useSeasonStatus() {
+  const [v, setV] = React.useState(loadSeasonStatus);
+  React.useEffect(() => {
+    if (v && Date.now() - (v.gotAt || 0) < SEASON_STATUS_TTL) return;
+    let alive = true;
+    fetchSeasonStatus().then(n => { if (alive && n) setV(n); });
+    return () => { alive = false; };
+  }, []);
+  return v;
+}
+// 이 선수의 시즌이 끝났으면 { over, next } — 아니면 null. 다음 시즌 첫 경기 시각이 지났으면
+// (서버 값이 낡았어도) 배지를 내린다.
+function seasonOverFor(status, p, now = Date.now()) {
+  const s = status && status.players ? status.players[p.id] : null;
+  if (!s || s.over !== true) return null;
+  if (s.next && now > Date.parse(s.next)) return null;
+  return s;
+}
+function explainForSeasonOver(s) {
+  const d = s && s.next ? new Date(s.next) : null;
+  const sameYear = d && d.getFullYear() === new Date().getFullYear();
+  const when = d ? d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', ...(sameYear ? {} : { year: 'numeric' }), month: 'long', day: 'numeric' }) : null;
+  return {
+    title: '시즌 종료',
+    lines: [
+      '소속팀의 이번 시즌 공식 경기가 모두 끝났어요',
+      when ? `다음 공식 경기는 ${when}이에요` : '다음 시즌 일정은 아직 나오지 않았어요',
+    ],
+  };
+}
+
 function PlayersScreen({ onPlayer, onAdd, onToggleFollow, onTabBarScroll, followed, statsCache = {}, isLoading = false, onRefresh, scrollTopKey = 0, liveApiMatches = [], sportFeeds, playerOrder = [], sportOrder = ['축구','야구'] }) {
   const explain = React.useContext(ExplainCtx);
+  const seasonStatus = useSeasonStatus();
   // Static fallback team logo URLs by player name (used when no recent match cached)
   const TEAM_LOGO_FALLBACK = {
     '손흥민':'https://a.espncdn.com/i/teamlogos/soccer/500/18966.png',
@@ -8953,15 +9009,21 @@ function PlayersScreen({ onPlayer, onAdd, onToggleFollow, onTabBarScroll, follow
               stats.push({ k:'경기', v:matches, accent: false });
               if (p.rating > 0) stats.push({ k:'평점', v:p.rating.toFixed(1), accent: true });
             }
+            const seasonOver = seasonOverFor(seasonStatus, p);
             return (
-              <div key={p.id} onClick={() => onPlayer(p)} style={{ background:'var(--surface)', borderRadius:16, overflow:'hidden', cursor:'pointer', border:'0.5px solid var(--border2)', display:'flex', alignItems:'stretch', height:112 }}>
+              <div key={p.id} onClick={() => onPlayer(p)} style={{ position:'relative', background:'var(--surface)', borderRadius:16, overflow:'hidden', cursor:'pointer', border:'0.5px solid var(--border2)', display:'flex', alignItems:'stretch', height:112 }}>
                 <div style={{ width:90, height:112, flexShrink:0, background:'var(--card)', position:'relative', overflow:'hidden' }}>
                   <PlayerPhoto player={p} style={{ position:'absolute', inset:0 }} tint="var(--surface)"/>
                 </div>
+                {seasonOver && (
+                  <span aria-label="시즌 종료"
+                    onClick={(e) => { e.stopPropagation(); explain({ ...explainForSeasonOver(seasonOver), rect: e.currentTarget.getBoundingClientRect() }); }}
+                    style={{ position:'absolute', top:11, right:12, fontSize:10, fontWeight:700, color:'var(--text3)', background:'var(--btn-bg)', border:'0.5px solid var(--border)', borderRadius:6, padding:'3px 7px', lineHeight:1.2, cursor:'pointer' }}>시즌 종료</span>
+                )}
                 <div style={{ flex:1, padding:'12px 14px 6px', display:'flex', flexDirection:'column', justifyContent:'space-between', minWidth:0 }}>
                   {/* Top: name */}
                   <div>
-                    <div style={{ display:'flex', alignItems:'center', gap:6, marginBottom:7, flexWrap:'wrap' }}>
+                    <div style={{ display:'flex', alignItems:'center', gap:6, marginBottom:7, flexWrap:'wrap', paddingRight: seasonOver ? 60 : 0 }}>
                       <span style={{ fontSize:16, fontWeight:800, color:'var(--text)', letterSpacing:-0.3 }}>{p.name}</span>
                       <span style={{ fontSize:10, color:'var(--text5)', fontWeight:500 }}>{p.nameEn}</span>
                       {p.injury && (() => { const tip = explainForInjury(p.injury); return (
