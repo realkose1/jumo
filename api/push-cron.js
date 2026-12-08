@@ -1274,6 +1274,98 @@ async function collectNationalSchedule(events) {
   }
 }
 
+// ── 시즌 종료 판정(앱 선수 탭 '시즌 종료' 배지) ─────────────────────────────
+// 팀마다 '마지막 공식 경기'와 '다음 공식 경기'를 본다. 다음 경기가 없거나 다른 시즌이면 시즌이
+// 끝난 것이다 — 플레이오프에서 떨어진 MLS 팀(다음 경기 없음), 월드시리즈가 끝난 MLB 팀(다음
+// 경기가 2027 시즌). 겨울 휴식기는 다음 경기가 같은 시즌이라 아니다(2026-12-08 실측: 미트윌란
+// 12/06 리그 → 2027-02-21 리그, 둘 다 season 2026). 친선경기는 시즌이 달라 보이니 뺀다.
+// 결과는 sf_cache 'season-status' 한 행 — 앱은 수백 바이트만 받는다:
+//   { v, at, teams: { 'af:<teamId>'|'mlb:<teamId>': { over, last, next, at, retryAt? } },
+//     players: { [PLAYERS.id]: { over, next } } }
+// 팀은 하루에 한 번, 또는 예정돼 있던 다음 경기가 끝났을 시각이 지나면(방금 경기를 치렀으면)
+// 다시 본다. AF 는 다시 볼 팀당 2콜(last·next), 실행당 4팀까지 — 대개 하루 수십 콜.
+// MLB 는 statsapi(무료). 실패하면 직전 값을 두고 1시간 뒤에 다시 본다.
+const SEASON_STATUS_KEY = 'season-status';
+const MLB_TEAM_IDS = { 'Atlanta Braves': 144, 'San Francisco Giants': 137, 'Los Angeles Dodgers': 119, 'San Diego Padres': 135 };
+const AF_FRIENDLY_LEAGUES = new Set([667, 10]);   // Friendlies Clubs, Friendlies(국가대표)
+const AF_PLAYED = new Set(['FT', 'AET', 'PEN', 'AWD', 'WO']);
+const AF_GONE = new Set(['CANC', 'ABD']);
+function seasonVerdict(last, next) {
+  if (!last) return null;   // 치른 공식 경기를 못 찾으면 모른다(배지 없음)
+  return { over: !next || String(next.season) !== String(last.season), last: last.at, next: next ? next.at : null };
+}
+const afErr = (j) => !j || !Array.isArray(j.response) ||
+  (Array.isArray(j.errors) ? j.errors.length > 0 : Object.keys(j.errors || {}).length > 0);
+async function afSeasonFacts(teamId) {
+  const [l, n] = await Promise.all([afGet(`/fixtures?team=${teamId}&last=10`), afGet(`/fixtures?team=${teamId}&next=10`)]);
+  if (afErr(l) || afErr(n)) return null;
+  const official = (f) => f?.fixture?.date && f.league && !AF_FRIENDLY_LEAGUES.has(f.league.id) && !/friendl/i.test(f.league.name || '');
+  const g = (f) => ({ at: f.fixture.date, season: f.league.season });
+  const byAt = (a, b) => Date.parse(a.at) - Date.parse(b.at);
+  const last = l.response.filter((f) => official(f) && AF_PLAYED.has(f.fixture.status?.short)).map(g).sort(byAt).pop() || null;
+  const next = n.response.filter((f) => official(f) && !AF_PLAYED.has(f.fixture.status?.short) && !AF_GONE.has(f.fixture.status?.short)).map(g).sort(byAt)[0] || null;
+  return seasonVerdict(last, next);
+}
+async function mlbSeasonFacts(teamId, now = Date.now()) {
+  const ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
+  // 정규시즌·포스트시즌만(시범경기 S 제외). 앞뒤 200일이면 비시즌(11~3월)에도 양쪽이 잡힌다.
+  const j = await J(`https://statsapi.mlb.com/api/v1/schedule?sportId=1&teamId=${teamId}&gameType=R,F,D,L,W`
+    + `&startDate=${ymd(now - 200 * 864e5)}&endDate=${ymd(now + 200 * 864e5)}`
+    + '&fields=dates,games,gameDate,season,status,abstractGameState,detailedState');
+  if (!j || !Array.isArray(j.dates)) return null;
+  const games = j.dates.flatMap((d) => d.games || [])
+    .filter((x) => x.gameDate && !/Postponed|Cancel|Suspended/i.test(x.status?.detailedState || ''))
+    .map((x) => ({ at: x.gameDate, season: x.season, done: x.status?.abstractGameState === 'Final' }))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const last = games.filter((x) => x.done).pop() || null;
+  const next = games.find((x) => !x.done) || null;
+  return seasonVerdict(last, next);
+}
+function seasonTeamKey(p) {
+  if (p.sport === 'soccer' && p.afTeamId) return `af:${p.afTeamId}`;
+  if (p.sport === 'baseball' && MLB_TEAM_IDS[p.mlbTeam]) return `mlb:${MLB_TEAM_IDS[p.mlbTeam]}`;
+  return null;
+}
+function seasonDue(t, now) {
+  if (!t) return true;
+  if (t.retryAt && now < t.retryAt) return false;
+  if (now - (t.at || 0) > 24 * 3600e3) return true;
+  // 예정돼 있던 다음 경기가 끝났을 시각(킥오프 + 150분)이 지났으면 결과가 바뀌었을 수 있다.
+  return !!t.next && now > Date.parse(t.next) + 150 * 60e3 && now - (t.at || 0) > 30 * 60e3;
+}
+async function collectSeasonStatus(now = Date.now(), { maxAf = 4 } = {}) {
+  // 읽기 실패와 '행 없음'을 가른다 — 실패를 빈 행으로 보면 다른 팀 값을 지운 채로 덮어쓴다.
+  const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/sf_cache?date=eq.${SEASON_STATUS_KEY}&select=events`,
+    { headers: sbHeaders() }).catch(() => null);
+  const rows = r && r.ok ? await r.json().catch(() => null) : null;
+  if (!Array.isArray(rows)) return null;
+  const prev = rows[0]?.events || {};
+  const teams = { ...(prev.teams || {}) };
+  const keys = [...new Set(PLAYERS.map(seasonTeamKey).filter(Boolean))];
+  let afLeft = maxAf, changed = false;
+  for (const key of keys) {
+    if (!seasonDue(teams[key], now)) continue;
+    const [kind, id] = key.split(':');
+    if (kind === 'af') { if (afLeft <= 0) continue; afLeft--; }
+    const v = kind === 'af' ? await afSeasonFacts(id) : await mlbSeasonFacts(id, now);
+    teams[key] = v ? { ...v, at: now } : { ...(teams[key] || {}), retryAt: now + 3600e3 };
+    changed = true;
+  }
+  if (!changed) return null;
+  const players = {};
+  for (const p of PLAYERS) {
+    const t = teams[seasonTeamKey(p)];
+    if (t && typeof t.over === 'boolean') players[p.id] = { over: t.over, next: t.next || null };
+  }
+  const events = { v: 1, at: new Date(now).toISOString(), teams, players };
+  await fetch(`${process.env.SUPABASE_URL}/rest/v1/sf_cache`, {
+    method: 'POST',
+    headers: { ...sbHeaders(), 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+    body: JSON.stringify({ date: SEASON_STATUS_KEY, events, updated_at: events.at }),
+  });
+  return events;
+}
+
 async function collectBaseball(events, patch = null) {
   // MLB 경기는 미국 현지(주로 저녁) 기준 날짜로 등록돼 UTC 날짜와 어긋난다. UTC '오늘'만
   // 조회하면 미국 저녁(=UTC 다음날)에 진행 중인 경기를 통째로 놓친다(soccer는 ESPN
@@ -1407,6 +1499,7 @@ module.exports = async (req, res) => {
   // 알림 발송(아래, 느릴 수 있음)보다 먼저 써서 앱이 최대한 빨리 받게 한다.
   await writeLivePatch(livePatch);
   try { await collectNationalSchedule(events); } catch (e) { console.warn('nat-sched', e?.message); }
+  try { await collectSeasonStatus(); } catch (e) { console.warn('season', e?.message); }
 
   // ── 라이브 액티비티 갱신 ────────────────────────────────────────────────
   // 알림 중복 제거(fresh)와 무관하게 먼저 처리한다 — 새 '알림'이 없어도
@@ -1507,6 +1600,8 @@ module.exports.isVarGoalCancelled = isVarGoalCancelled;
 module.exports.patchFx = patchFx;
 module.exports.carryPlayerInfo = carryPlayerInfo;
 module.exports.ratingMap = ratingMap;
+module.exports.collectSeasonStatus = collectSeasonStatus;
+module.exports.seasonDue = seasonDue;
 module.exports.preLineupMap = preLineupMap;
 module.exports.soccerDateOffsets = soccerDateOffsets;
 module.exports.overlayLiveFixtures = overlayLiveFixtures;
