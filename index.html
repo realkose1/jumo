@@ -9742,7 +9742,8 @@ function NewsScreen({ sportFeeds, scrollTopKey = 0, followedNames, onTabBarScrol
   React.useEffect(() => { if (active) setNewsGateOpen(true); }, [active]);
   React.useEffect(() => {
     let t = null;
-    onListReady(() => { t = setTimeout(() => setNewsGateOpen(true), 3000); });
+    // 첫 목록은 요청 하나(서버 묶음)라 가볍다 — 목록이 뜨고 1.5초 뒤 미리 받아 둔다.
+    onListReady(() => { t = setTimeout(() => setNewsGateOpen(true), 1500); });
     return () => { if (t) clearTimeout(t); };
   }, []);
 
@@ -10183,7 +10184,9 @@ function NewsScreen({ sportFeeds, scrollTopKey = 0, followedNames, onTabBarScrol
   const fetchNewsPage = (q, start) =>
     fetch(`${API_BASE}/api/naver-news?query=${encodeURIComponent(q.query)}${start ? `&display=${NEWS_PAGE}&start=${start}` : ''}`)
       .then(r => r.json())
-      .then(data => {
+      .then(data => normalizeNewsPage(data, q))
+      .catch(() => null);
+  const normalizeNewsPage = (data, q) => {
         if (!data || !Array.isArray(data.items)) return null;
         return {
           count: data.items.length,
@@ -10202,8 +10205,19 @@ function NewsScreen({ sportFeeds, scrollTopKey = 0, followedNames, onTabBarScrol
             })(),
           })),
         };
-      })
-      .catch(() => null);
+  };
+  // 첫 페이지 묶음 — 검색어 전부를 요청 하나로(서버가 모아 엣지 캐시, 모든 사용자 공용).
+  // 실패하면 null 을 돌려 예전처럼 검색어마다 받는다. 빠진 검색어도 그 것만 따로 받는다.
+  const fetchNewsBundle = (qs) => {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const t = ctl ? setTimeout(() => ctl.abort(), 9000) : null;
+    return fetch(`${API_BASE}/api/naver-news?op=bundle&q=${encodeURIComponent(qs.map(q => q.query).join('|'))}`, ctl ? { signal: ctl.signal } : undefined)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => (d && Array.isArray(d.results) && d.results.length === qs.length)
+        ? d.results.map((res, i) => normalizeNewsPage(res, qs[i])) : null)
+      .catch(() => null)
+      .finally(() => { if (t) clearTimeout(t); });
+  };
 
   // Allowlist of sports-focused outlets (host substrings)
   const SPORTS_HOSTS = [
@@ -10345,6 +10359,29 @@ function NewsScreen({ sportFeeds, scrollTopKey = 0, followedNames, onTabBarScrol
   };
   React.useEffect(() => { if (!active && pendingArticlesRef.current) showArticles(pendingArticlesRef.current); }, [active]);
 
+  // 앱을 오래 켜 둔 채 지내면 뉴스는 처음 받은 목록 그대로였다(당겨서 새로고침해야만 갱신).
+  // 앱으로 돌아오거나 뉴스 탭을 열 때 마지막으로 받은 지 10분이 넘었으면 조용히 다시 받는다 —
+  // 목록은 비우지 않고, 읽던 중(아래로 내려가 있음)이면 맨 위로 올 때 바꾼다.
+  const silentRefetchRef = React.useRef(false);
+  const newsFetchedAtRef = React.useRef(0);
+  const refreshIfStale = () => {
+    if (!newsGateOpen || !newsFetchedAtRef.current || loading || refreshing) return;
+    if (Date.now() - newsFetchedAtRef.current < 10 * 60e3) return;
+    const sc = scrollRef.current;
+    if (activeRef.current && sc && sc.scrollTop > 120) return;
+    newsFetchedAtRef.current = Date.now();   // 연달아 부르지 않게(실패해도 10분 뒤 다시)
+    silentRefetchRef.current = true;
+    setRefetchTrigger(t => t + 1);
+  };
+  const refreshIfStaleRef = React.useRef(refreshIfStale);
+  refreshIfStaleRef.current = refreshIfStale;
+  React.useEffect(() => { if (active) refreshIfStaleRef.current(); }, [active]);
+  React.useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshIfStaleRef.current(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+
   React.useEffect(() => {
     if (!newsGateOpen) return;          // 첫 화면(경기 목록)이 끝날 때까지 대기
     let cancelled = false;
@@ -10363,7 +10400,8 @@ function NewsScreen({ sportFeeds, scrollTopKey = 0, followedNames, onTabBarScrol
     pendingArticlesRef.current = null;
     // 앱을 켜고 처음 받을 때 지난번 목록이 있으면 그대로 보여 주다가 새 목록으로 바꾼다.
     // 당겨서 새로고침은 예전처럼 비우고 다시 받는다.
-    const showingSaved = refetchTrigger === 0 && articles.length > 0;
+    const showingSaved = (refetchTrigger === 0 || silentRefetchRef.current) && articles.length > 0;
+    silentRefetchRef.current = false;
     if (!showingSaved) { setLoading(true); setArticles([]); }
 
     const fetchAllPlayerNews = async () => {
@@ -10373,11 +10411,15 @@ function NewsScreen({ sportFeeds, scrollTopKey = 0, followedNames, onTabBarScrol
         // 아시안게임 기간엔 대표팀 쿼리 2개를 이어 붙인다 — 인덱스를 이어가서
         // stagger(200ms 간격)가 계속 늘어나게 한다.
         const newsQueries = [...NEWS_PLAYERS, ...DOMESTIC_NEWS_QUERIES, ...(agNewsActive() ? AG_NEWS_QUERIES : [])];
-        const responses = await Promise.all(
-          newsQueries.map((player, i) =>
+        const bundled = await fetchNewsBundle(newsQueries);
+        if (cancelled) return;
+        const missing = newsQueries.filter((_, i) => !bundled || !bundled[i]);
+        const singles = await Promise.all(
+          missing.map((player, i) =>
             new Promise(r => setTimeout(r, i * 200)).then(() => fetchNewsPage(player))
           )
         );
+        const responses = newsQueries.map((q, i) => (bundled && bundled[i]) || singles[missing.indexOf(q)] || null);
 
         if (!cancelled) {
           // 다음 페이지 위치: 성공한 쿼리는 21 부터, 실패한 쿼리는 처음(1)부터 다시.
@@ -10400,6 +10442,7 @@ function NewsScreen({ sportFeeds, scrollTopKey = 0, followedNames, onTabBarScrol
           const fresh = unique.slice(0, 120).map(item => ({ ...withCategory(item), first: true }));
           applyFreshArticles(fresh);
           saveNewsListCache(fresh);
+          newsFetchedAtRef.current = Date.now();
         }
       } catch {
         if (!cancelled) setError('프록시 서버에 연결할 수 없습니다');
