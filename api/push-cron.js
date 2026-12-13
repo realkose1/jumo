@@ -605,7 +605,7 @@ async function lineupSquad(fid, espnFallback = null, involved = []) {
 //   at: 실행 시각(크론 생존 판정) · fat/gat: 축구/야구 데이터를 실제로 확보한 시각
 //   fixtures[afFixtureId] = { s, el, h, a, ko, p: { [afPlayerId]: { g, a, r? } }, u, fx }
 //     p.r: 진행 중·종료 경기의 우리 선수 평점(AF games.rating, 소수 둘째 자리). 뛴 선수만.
-//     p.m: 끝난 경기에서 양 팀 평점 1위(MOM)면 1(ratingMap).
+//     p.m: 끝난 경기에서 양 팀 평점 1위(MOM)면 평점 받은 선수 수 n(ratingMap; 16 이상이라 항상 참 — 옛 앱은 참/거짓으로만 본다).
 //     u: { [afPlayerId]: { r: 's'|'b'|'x', i?, o? } } — 진행 중·종료 경기의 우리 선수 출전 정보
 //        (선발·벤치·명단 제외, 교체 투입·아웃 분). 라인업을 알 때만.
 //     l: { [afPlayerId]: 's'|'b'|'x' } — 시작 전 경기의 발표된 라인업(선발·벤치·명단 제외).
@@ -654,7 +654,7 @@ async function carryFinalPlayerInfo(patch) {
 // fixtures?id= 응답의 선수 기록에서 우리 선수 평점(r)을 뽑아 pm(골·도움 맵)에 붙인 항목들을
 // 돌려준다. 평점은 뛴 선수만 있다(벤치·명단 제외는 null). 끝난 경기는 af-done 뒤로 다시 받지
 // 않으므로 carryPlayerInfo 가 p 째로 이어 싣는다.
-// m: 끝난 경기에서 그 선수가 양 팀 평점 1위(MOM)면 1 — 앱 afIsTopRated 와 같은 규칙
+// m: 끝난 경기에서 그 선수가 양 팀 평점 1위(MOM)면 평점 받은 선수 수 n — 앱 afIsTopRated 와 같은 규칙
 // (양 팀 기록이 다 있고 평점 받은 선수 16명 이상, 동점 1위도 포함).
 function ratingMap(fxr, pm = {}) {
   const out = {};
@@ -672,7 +672,7 @@ function ratingMap(fxr, pm = {}) {
       const r = parseFloat(e.statistics?.[0]?.games?.rating);
       if (!SOCCER_AF_IDS.has(id) || !(r > 0)) continue;
       out[id] = { ...(pm[id] || { g: 0, a: 0 }), r: Math.round(r * 100) / 100 };
-      if (momOk && r >= max) out[id].m = 1;
+      if (momOk && r >= max) out[id].m = n;
     }
   }
   return out;
