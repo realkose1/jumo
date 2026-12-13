@@ -1465,6 +1465,21 @@ const seasonLabel = (p) => {
   return CALENDAR_SEASON_LEAGUES.has(p?.league) ? `${y}` : `${y}-${String(y + 1).slice(2)}`;
 };
 
+// 경기 MOM(최고 평점) — 끝난 경기의 양 팀 선수 평점(AF fixtures/players) 중 우리 선수가 1위면 true.
+// 공식 MOM(리그·중계사 선정)은 리그마다 출처가 달라 못 받는다 — 평점 1위로 정한다(FotMob POTM 과 같은 방식).
+// 한 팀 기록만 왔거나 평점 받은 선수가 너무 적으면(하위 대회) 판정하지 않는다. 동점 1위면 함께 준다.
+// 서버(push-cron ratingMap 의 m)와 같은 규칙.
+const afIsTopRated = (playerStats, isKp) => {
+  let max = 0, n = 0, mine = 0;
+  for (const team of playerStats || []) for (const e of team.players || []) {
+    const r = parseFloat(e.statistics?.[0]?.games?.rating);
+    if (!(r > 0)) continue;
+    n++;
+    if (r > max) max = r;
+    if (isKp(e.player)) mine = r;
+  }
+  return (playerStats || []).length >= 2 && n >= 16 && mine > 0 && mine >= max;
+};
 const isFinalStatus = (status) =>
   ['STATUS_FINAL','STATUS_FULL_TIME','final','STATUS_END_PERIOD','STATUS_FINAL_PEN'].includes(status);
 
@@ -1951,6 +1966,8 @@ function lpSoccer(m, f, now, advance = false) {
     if (rs && rs !== out.sfRating && (!out.sfRating || (fin && !wasFinal) || (live && advance))) {
       out = { ...out, sfRating: rs };
     }
+    // MOM(평점 1위) — 끝난 경기에서 크론이 판정한 값(p.m)으로. 상세가 받으면 상세 값이 이어 덮는다.
+    if (fin && pp && pp.m && !out.mom) out = { ...out, mom: true };
     // 방금 끝난 경기인데 아직 경기 중 문구면 — 크론의 최종 출전 정보(f.u: 선발·교체 분)가 있으면
     // 상세와 같은 규칙으로 마감하고(풀타임·N분 출전·미출전), 없으면 뛰던 선수만 '출전 완료'로.
     if (fin && !wasFinal && LP_LIVE_KP_EV.has(out.event)) {
@@ -2042,6 +2059,7 @@ function lpFloor(matches, patch, opts = {}) {
       // 평점 바닥값: 상세 전 기본 목록엔 평점이 없다 — 상세가 올 때까지 패치 값을 깐다(있으면 안 건드림).
       const rs = (nLive || nFin) ? lpRating(pp) : null;
       if (rs && !kp.sfRating) { kp = { ...kp, sfRating: rs }; lineupChanged = true; }
+      if (nFin && pp && pp.m && !kp.mom) { kp = { ...kp, mom: true }; lineupChanged = true; }
       if (kp.lineupConfirmed !== undefined && kp.event !== '확인 불가') return kp;   // 상세가 이미 셌다
       if (!pp) return kp;
       const g = Math.max(kp.matchGoals || 0, pp.g || 0), a = Math.max(kp.matchAssists || 0, pp.a || 0);
@@ -3802,6 +3820,7 @@ function TodayMatchCard({ m, onMatch, tweaks, allMatches = [] }) {
             if (!isMLB && didPlay) {
               if (matchGoals > 0) statPills.push({ label:`⚽ ${matchGoals}골`, accent:true });
               if (matchAssists > 0) statPills.push({ label:`🅰️ ${matchAssists}도움`, accent:true });
+              if (kp.mom && isFinished) statPills.push({ label:'🏅 MOM', accent:true });
               if (kp.sfRating) statPills.push({ label:`★ ${kp.sfRating}`, accent:false, rating:true });
               else if (kp.rating) statPills.push({ label:`★ ${kp.rating}`, accent:false });
             } else if (isMLB && didPlay) {
@@ -4798,6 +4817,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
               <div style={{ fontSize:12, color:'rgba(255,255,255,0.7)', marginTop:8 }}>{highlightMatch.home.name} vs {highlightMatch.away.name} · {highlightMatch.competition}</div>
               <div style={{ display:'flex', alignItems:'center', gap:10, marginTop:8 }}>
                 <div style={{ fontSize: finKoreans.length > 1 ? 20 : 24, fontWeight:900, color:'#fff', lineHeight:1.2, letterSpacing:-0.5 }}>{finMain}</div>
+                {kp.mom && <span style={{ fontSize:12, fontWeight:800, color:'#1a1a1a', background:'var(--acc)', borderRadius:8, padding:'4px 8px', flexShrink:0 }}>🏅 MOM</span>}
                 {kp.sfRating && <span style={{ fontSize:12, fontWeight:700, color:'var(--acc)', background:'rgba(245,196,0,0.15)', border:'0.5px solid rgba(245,196,0,0.3)', borderRadius:8, padding:'4px 8px', flexShrink:0 }}>★ {kp.sfRating}</span>}
               </div>
             </div>
@@ -4834,6 +4854,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
           {highlightText.scoreNode || null}
           <div style={{ display:'flex', alignItems:'center', gap:10, marginTop: highlightText.scoreNode ? 10 : 0 }}>
             <div style={{ fontSize:28, fontWeight:900, color:'#fff', lineHeight:1.1, letterSpacing:-0.5, whiteSpace:'pre-line' }}>{highlightText.main}</div>
+            {highlightMatch?.koreanPlayer?.mom && isFinalStatus(highlightMatch.status) && <span style={{ fontSize:12, fontWeight:800, color:'#1a1a1a', background:'var(--acc)', borderRadius:8, padding:'4px 8px', flexShrink:0 }}>🏅 MOM</span>}
             {highlightMatch?.koreanPlayer?.sfRating && <span style={{ fontSize:12, fontWeight:700, color:'var(--acc)', background:'rgba(245,196,0,0.15)', border:'0.5px solid rgba(245,196,0,0.3)', borderRadius:8, padding:'4px 8px', flexShrink:0 }}>★ {highlightMatch.koreanPlayer.sfRating}</span>}
           </div>
           <div style={{ fontSize:12, color:'rgba(255,255,255,0.7)', marginTop:10 }}>{highlightText.sub}</div>
@@ -6968,6 +6989,7 @@ function LiveDetailScreen({ match, onBack, liveApiMatches = [], onPlayer, onTeam
               const pills = [];
               if (goals > 0) pills.push(`⚽ ${goals}골`);
               if (assists > 0) pills.push(`🅰️ ${assists}도움`);
+              if (kp.mom) pills.push('🏅 MOM');
               if (kp.sfRating) pills.push(`★ ${kp.sfRating}`);
               return (
                 <div key={idx} onClick={() => goKoreanPlayer(kp)} style={{ background:'rgba(245,196,0,0.08)', borderRadius:10, padding:'10px 14px', border:'0.5px solid rgba(245,196,0,0.3)', display:'flex', alignItems:'center', gap:10, marginTop: idx > 0 ? 8 : 0, cursor: (onPlayer && !kp.isTeam) ? 'pointer' : 'default' }}>
@@ -12817,7 +12839,8 @@ function App() {
                   : minutesPlayed > 0 ? `${minutesPlayed}분 출전`
                   : '출전 완료';
               }
-              return { ...kp, number: rosterNumber ?? kp.number, event: newEvent, unverified: false, minutesPlayed, matchGoals, matchAssists, sfRating, lineupConfirmed };
+              const mom = isFinishedMatch && !!sfRating && afIsTopRated(playerStats, isKp);
+              return { ...kp, number: rosterNumber ?? kp.number, event: newEvent, unverified: false, minutesPlayed, matchGoals, matchAssists, sfRating, mom, lineupConfirmed };
             };
 
             const updatedKoreans = allKoreans.map(computeFor);
