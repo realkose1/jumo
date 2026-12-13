@@ -1492,10 +1492,8 @@ const ensureMomFx = () => {
   const el = document.createElement('style');
   el.id = 'jumo-mom-fx';
   el.textContent = '@keyframes jumoMomSheen{0%{transform:translateX(-60px) skewX(-20deg)}22%,100%{transform:translateX(260px) skewX(-20deg)}}'
-    + '@keyframes jumoMomEdge{to{transform:rotate(360deg)}}'
     + '.jumo-mom-sheen{animation:jumoMomSheen 4s ease-in-out infinite;will-change:transform}'
-    + '.jumo-mom-edge{animation:jumoMomEdge 5.5s linear infinite;will-change:transform}'
-    + '@media (prefers-reduced-motion: reduce){.jumo-mom-sheen,.jumo-mom-edge{animation:none}}';
+    + '@media (prefers-reduced-motion: reduce){.jumo-mom-sheen{animation:none}}';
   document.head.appendChild(el);
 };
 const isMomHero = (m) => !!(m?.koreanPlayer?.mom && !m.koreanPlayer.isTeam && isFinalStatus(m.status));
@@ -1506,7 +1504,7 @@ const MomMedal = ({ size = 13 }) => (
 const MomRibbon = () => {
   ensureMomFx();
   return (
-    <span style={{ position:'relative', overflow:'hidden', display:'inline-flex', alignItems:'center', gap:5, ...NUM, fontSize:11, fontWeight:700, letterSpacing:1, color:'#1a1305', background:MOM_GOLD, borderRadius:6, padding:'4px 8px 4px 6px', lineHeight:1, boxShadow:'0 0 14px rgba(245,196,0,0.35)' }}>
+    <span style={{ position:'relative', overflow:'hidden', isolation:'isolate', display:'inline-flex', alignItems:'center', gap:5, ...NUM, fontSize:11, fontWeight:700, letterSpacing:1, color:'#1a1305', background:MOM_GOLD, borderRadius:6, padding:'4px 8px 4px 6px', lineHeight:1, boxShadow:'0 0 14px rgba(245,196,0,0.35)' }}>
       <MomMedal/>MAN OF THE MATCH
       <span className="jumo-mom-sheen" aria-hidden="true" style={{ position:'absolute', top:0, bottom:0, left:0, width:26, background:'linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.65), rgba(255,255,255,0))', transform:'translateX(-60px) skewX(-20deg)' }}/>
     </span>
@@ -1531,12 +1529,11 @@ const MomHeroRating = ({ rating, momOf, name }) => rating ? (
     </span>
   </div>
 ) : null;
-// 경기 카드 틀: 테두리를 따라 도는 금빛 + 맨 위 금박 띠. 크기·눌림은 원래 카드와 같다.
+// 경기 카드 틀: 움직임 없는 금색 그라데이션 테두리 + 맨 위 금박 띠(도는 빛은 iOS 에서 카드 내용을 덮어 뺐다). 크기·눌림은 원래 카드와 같다.
 const MomCardFrame = ({ onClick, children }) => {
   ensureMomFx();
   return (
-    <div onClick={onClick} style={{ flexShrink:0, width:'calc(100vw - 44px)', maxWidth:280, boxSizing:'border-box', borderRadius:20, overflow:'hidden', position:'relative', cursor:'pointer', padding:1.5, background:'rgba(201,151,0,0.45)' }}>
-      <div className="jumo-mom-edge" aria-hidden="true" style={{ position:'absolute', left:'50%', top:'50%', width:700, height:700, margin:'-350px 0 0 -350px', background:'conic-gradient(from 0deg, rgba(245,196,0,0) 0deg, rgba(245,196,0,0) 250deg, #c99700 295deg, #f5c400 325deg, #fff1b8 345deg, #ffffff 352deg, rgba(245,196,0,0) 360deg)' }}/>
+    <div onClick={onClick} style={{ flexShrink:0, width:'calc(100vw - 44px)', maxWidth:280, boxSizing:'border-box', borderRadius:20, overflow:'hidden', position:'relative', cursor:'pointer', padding:1.5, background:'linear-gradient(160deg, #fff1b8 0%, #f5c400 28%, #8a6a00 62%, #c99700 100%)' }}>
       <div style={{ position:'relative', borderRadius:18.5, overflow:'hidden', background:'var(--card)' }}>
         <div style={{ height:28, display:'flex', alignItems:'center', justifyContent:'center', gap:6, background:MOM_GOLD, ...NUM, fontSize:11, fontWeight:700, letterSpacing:1.2, color:'#1a1305' }}><MomMedal/>MAN OF THE MATCH</div>
         {children}
