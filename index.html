@@ -4815,8 +4815,8 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
               </div>
               {scoreNode}
               <div style={{ fontSize:12, color:'rgba(255,255,255,0.7)', marginTop:8 }}>{highlightMatch.home.name} vs {highlightMatch.away.name} · {highlightMatch.competition}</div>
-              <div style={{ display:'flex', alignItems:'center', gap:10, marginTop:8 }}>
-                <div style={{ fontSize: finKoreans.length > 1 ? 20 : 24, fontWeight:900, color:'#fff', lineHeight:1.2, letterSpacing:-0.5 }}>{finMain}</div>
+              <div style={{ display:'flex', alignItems:'center', flexWrap:'wrap', columnGap:10, rowGap:8, marginTop:8 }}>
+                <div style={{ fontSize: finKoreans.length > 1 ? 20 : 24, fontWeight:900, color:'#fff', lineHeight:1.2, letterSpacing:-0.5, wordBreak:'keep-all' }}>{finMain}</div>
                 {kp.mom && <span style={{ fontSize:12, fontWeight:800, color:'#1a1a1a', background:'var(--acc)', borderRadius:8, padding:'4px 8px', flexShrink:0 }}>🏅 MOM</span>}
                 {kp.sfRating && <span style={{ fontSize:12, fontWeight:700, color:'var(--acc)', background:'rgba(245,196,0,0.15)', border:'0.5px solid rgba(245,196,0,0.3)', borderRadius:8, padding:'4px 8px', flexShrink:0 }}>★ {kp.sfRating}</span>}
               </div>
@@ -4852,8 +4852,8 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
             {heroIsNational && <NationalHeroChip match={highlightMatch}/>}
           </div>
           {highlightText.scoreNode || null}
-          <div style={{ display:'flex', alignItems:'center', gap:10, marginTop: highlightText.scoreNode ? 10 : 0 }}>
-            <div style={{ fontSize:28, fontWeight:900, color:'#fff', lineHeight:1.1, letterSpacing:-0.5, whiteSpace:'pre-line' }}>{highlightText.main}</div>
+          <div style={{ display:'flex', alignItems:'center', flexWrap:'wrap', columnGap:10, rowGap:8, marginTop: highlightText.scoreNode ? 10 : 0 }}>
+            <div style={{ fontSize:28, fontWeight:900, color:'#fff', lineHeight:1.1, letterSpacing:-0.5, whiteSpace:'pre-line', wordBreak:'keep-all' }}>{highlightText.main}</div>
             {highlightMatch?.koreanPlayer?.mom && isFinalStatus(highlightMatch.status) && <span style={{ fontSize:12, fontWeight:800, color:'#1a1a1a', background:'var(--acc)', borderRadius:8, padding:'4px 8px', flexShrink:0 }}>🏅 MOM</span>}
             {highlightMatch?.koreanPlayer?.sfRating && <span style={{ fontSize:12, fontWeight:700, color:'var(--acc)', background:'rgba(245,196,0,0.15)', border:'0.5px solid rgba(245,196,0,0.3)', borderRadius:8, padding:'4px 8px', flexShrink:0 }}>★ {highlightMatch.koreanPlayer.sfRating}</span>}
           </div>
