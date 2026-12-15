@@ -12092,6 +12092,60 @@ function App() {
     onList();   // 마운트 게이트가 끝난 뒤 이 효과가 걸리기 전에 도착한 것
     return () => window.removeEventListener('jumo:home-list', onList);
   }, [adoptHomeList]);
+  // MOM 뒤늦은 판정: 지난 실행 캐시·공유 목록·패치에서 온 끝난 경기는 평점만 있고 MOM 판정 전일 수
+  // 있다(판정은 이 기기의 전체 갱신 때 상세로 한다). 전체 갱신이 끝나기 전 첫 화면에 MOM 이 빠지지 않게,
+  // 공유 상세(af-detail-*, 선수 기록만 골라 받는다)로 바로 판정해 얹는다. 경기마다 세션당 한 번만.
+  const momCheckedRef = React.useRef(new Set());
+  const momFoundRef = React.useRef({});   // 판정 결과 {경기id: {선수명: 평점 받은 수}} — 뒤이어 목록이 통째로 바뀌어도 다시 얹는다
+  const applyMomFound = React.useCallback((found) => {
+    // 부팅 보류 중이어도 화면에 바로 얹는다(보류 버퍼도 같이 맞춘다) — 목적이 '전체 갱신 전 첫 화면'이다.
+    const fn = (prev) => (prev || []).map(m => {
+      const u = found[String(m.id)];
+      if (!u) return m;
+      const fix = (k) => (k && u[k.name] && !k.mom ? { ...k, mom: true, momOf: u[k.name] } : k);
+      return { ...m, koreanPlayer: fix(m.koreanPlayer), koreanPlayers: m.koreanPlayers && m.koreanPlayers.map(fix), followedKoreans: m.followedKoreans && m.followedKoreans.map(fix) };
+    });
+    const h = bootHoldRef.current;
+    if (h.active && h.value) h.value = fn(h.value);
+    setLiveMatchesRaw(fn);
+  }, []);
+  React.useEffect(() => {
+    const now = Date.now();
+    const kpsOf = (m) => [m.koreanPlayer, ...(m.koreanPlayers || []), ...(m.followedKoreans || [])].filter(Boolean);
+    const ms = liveMatches || [];
+    const memo = momFoundRef.current;
+    // 이미 판정한 경기가 목록 교체로 MOM 을 잃었으면 바로 다시 얹는다.
+    if (ms.some(m => memo[String(m.id)] && kpsOf(m).some(k => memo[String(m.id)][k.name] && !k.mom))) applyMomFound(memo);
+    const todo = ms.filter(m => m && !m.live && isFinalStatus(m.status) && m.fullDate &&
+      now - new Date(m.fullDate) < 36 * 3600 * 1000 && !momCheckedRef.current.has(String(m.id)) &&
+      kpsOf(m).some(k => !k.isTeam && k.sfRating && !k.mom));
+    if (!todo.length) return;
+    todo.forEach(m => momCheckedRef.current.add(String(m.id)));
+    Promise.resolve(SB.from('sf_cache').select('date,players:events->players').in('date', todo.map(m => `af-detail-${m.id}`)))
+      .then(r => {
+        const found = {};
+        (r?.data || []).forEach(row => {
+          const players = Array.isArray(row.players) ? row.players : null;
+          if (!players) return;
+          const id = String(row.date).replace('af-detail-', '');
+          const m = todo.find(x => String(x.id) === id);
+          if (!m) return;
+          const upd = {};
+          kpsOf(m).forEach(k => {
+            if (k.isTeam || !k.sfRating || k.mom) return;
+            const afId = ALL_PLAYERS.find(p => p.name === k.name)?.apiFootballId || null;
+            if (!afId) return;   // 이름 매칭은 전체 갱신 몫 — 여기선 선수 ID 가 있을 때만 판정
+            const n = afIsTopRated(players, (pl) => !!pl && pl.id === afId);
+            if (n > 0) upd[k.name] = n;
+          });
+          if (Object.keys(upd).length) found[id] = upd;
+        });
+        if (!Object.keys(found).length) return;
+        Object.assign(momFoundRef.current, found);
+        applyMomFound(found);
+      })
+      .catch(() => {});
+  }, [liveMatches, applyMomFound]);
   // 목록에 진행 중인 경기가 있고 앱이 보이는 동안 30초마다 엣지 패치를 받는다(엣지 캐시 15초라
   // 가볍다). 진행 중인 경기가 없으면 멈춘다 — 서버도 움직이는 경기가 없으면 AF 를 안 부른다.
   const anyLiveMatch = React.useMemo(() => (liveMatches || []).some(m => m && m.live), [liveMatches]);
