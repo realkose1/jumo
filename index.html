@@ -4313,7 +4313,7 @@ function WeekendRoundupHero({ data, onMatch, onNotif, unreadCount = 0, nativeTab
           // 표(TEAM_SHORT)를 먼저 본다 — 일반 화면은 한 줄에 들어가는 이름은 그대로 두지만 여기선 칸이 좁다.
           const oppShort = TEAM_SHORT[opp.name] || shortTeamName(opp.name);
           return (
-            <button key={c.name} onClick={() => onMatch(m)} aria-label={`${c.name} ${rec}, ${oppShort} ${myScore}대${oppScore} 경기 보기`}
+            <button key={c.name} onClick={() => onMatch(m)} aria-label={`${c.name} ${rec}, ${oppShort} ${myScore}대${oppScore}${k.mom ? ', MOM' : c.rating > 0 ? `, 평점 ${c.rating.toFixed(1)}` : ''}, 경기 보기`}
               style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', alignItems:'center', background:'none', border:0, padding:0, margin:0, color:'#fff', font:'inherit', cursor:'pointer', WebkitTapHighlightColor:'transparent' }}>
               <div style={{ marginBottom:6 }}><WeekendCrest code={mine.code} logo={mine.logo}/></div>
               <div style={{ fontSize:14, fontWeight:800, letterSpacing:-0.5, lineHeight:'18px', whiteSpace:'nowrap' }}>{c.name}</div>
@@ -4335,6 +4335,12 @@ function WeekendRoundupHero({ data, onMatch, onNotif, unreadCount = 0, nativeTab
               {pl && <div style={{ position:'absolute', left:'50%', bottom:0, width:size, height:size, marginLeft:-size / 2, WebkitMaskImage:EDGE_FADE, maskImage:EDGE_FADE, }}><PlayerPhoto player={pl} style={{ width:size, height:size }}/></div>}
               {c.rep.k.mom && <div style={{ position:'absolute', left:0, right:0, bottom:6, display:'flex', justifyContent:'center' }}>
                 <span style={{ padding:'3px 7px', borderRadius:999, background:MOM_GOLD, color:'#1a1305', ...NUM, fontSize:11, fontWeight:700, lineHeight:1, letterSpacing:0.5 }}>MOM</span>
+              </div>}
+              {/* MOM 이 아니면 같은 자리에 평점(대표 경기 기준). 금색 채움은 MOM 만. */}
+              {!c.rep.k.mom && c.rating > 0 && <div style={{ position:'absolute', left:0, right:0, bottom:6, display:'flex', justifyContent:'center' }}>
+                <span style={{ height:19, boxSizing:'border-box', padding:'0 7px', border:'1px solid rgba(245,196,0,0.45)', borderRadius:999, display:'inline-flex', alignItems:'center', gap:3, background:'rgba(11,11,13,0.82)', color:'#f5c400', ...NUM, fontSize:11, fontWeight:700, lineHeight:1, letterSpacing:0.5 }}>
+                  <svg width="11" height="11" viewBox="0 0 24 24" style={{ display:'block', flexShrink:0 }}><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 17.8 5.8 21.1 7 14.2 2 9.3l6.9-1z" fill="#f5c400"/></svg>{c.rating.toFixed(1)}
+                </span>
               </div>}
             </div>
           );
