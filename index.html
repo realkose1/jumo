@@ -190,6 +190,15 @@ const API_BASE = (location.protocol === 'capacitor:' || location.protocol === 'f
 // 못 불러오면(onError) 번들 사진으로 돌아간다. 원격 파일은 새 이름으로 둔다(옛 캐시와 섞이지 않게).
 const REMOTE_PLAYER_IMG = { '황희찬': 'image/heechan-s04.png' };
 const IS_NATIVE_SHELL = location.protocol === 'capacitor:' || location.protocol === 'file:';
+// 가로 배경 사진도 같은 방식: 네이티브는 원격 사진 먼저, 실패하면 번들 사진, 그것도 실패하면 호출한 쪽 기본 동작.
+const REMOTE_LANDSCAPE_IMG = { 'heechan.jpg': 'image/landscape/heechan-s04.jpg' };
+const landscapeSrc = (file) => (IS_NATIVE_SHELL && REMOTE_LANDSCAPE_IMG[file]) ? `${API_BASE}/${REMOTE_LANDSCAPE_IMG[file]}` : `image/landscape/${file}`;
+// 원격 주소에서 실패하면 번들 경로를 한 번 시도하고, 그래도 안 되면 giveUp()
+const landscapeOnError = (e, giveUp) => {
+  const el = e.currentTarget;
+  const file = Object.keys(REMOTE_LANDSCAPE_IMG).find(f => el.src.endsWith(REMOTE_LANDSCAPE_IMG[f]));
+  if (file && el.dataset.fb !== '1') { el.dataset.fb = '1'; el.src = `image/landscape/${file}`; } else giveUp();
+};
 // src: 쓸 주소, onError: 실패하면 번들 사진으로(한 번만). 웹에서는 번들 경로 = 같은 서버라 그대로 쓴다.
 const playerImgProps = (name, bundled) => {
   const remote = IS_NATIVE_SHELL ? REMOTE_PLAYER_IMG[name] : null;
@@ -4857,7 +4866,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
   const heroIsNational = !!heroRepOf(highlightMatch)?.isTeam;
   React.useEffect(() => {
     const landscapeFile = LANDSCAPE_MAP[heroRepName];
-    setHlBgImg(landscapeFile ? `image/landscape/${landscapeFile}` : null);
+    setHlBgImg(landscapeFile ? landscapeSrc(landscapeFile) : null);
   }, [heroRepName]);
 
 
@@ -5058,7 +5067,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
         return (
           <div onClick={() => onMatch(highlightMatch)} style={{ position:'relative', height:260, overflow:'hidden', cursor:'pointer', background:'#111' }}>
             {(hlBgImg && !heroIsNational)
-              ? <img key={hlBgImg} src={hlBgImg} alt="" onError={() => setHlBgImg(null)} style={{ position:'absolute', top:0, left:0, bottom:0, width:'113%', height:'100%', objectFit:'cover', objectPosition:'left 20%', animation:'fadeIn 0.7s ease' }}/>
+              ? <img key={hlBgImg} src={hlBgImg} alt="" onError={(e) => landscapeOnError(e, () => setHlBgImg(null))} style={{ position:'absolute', top:0, left:0, bottom:0, width:'113%', height:'100%', objectFit:'cover', objectPosition:'left 20%', animation:'fadeIn 0.7s ease' }}/>
               : heroIsNational
               ? <NationalHeroBackdrop/>
               : <div style={{ position:'absolute', inset:0, background:'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)' }}>
@@ -5102,7 +5111,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
       <div onClick={() => highlightMatch && onMatch(highlightMatch)} style={{ position:'relative', height:260, overflow:'hidden', marginBottom:0, background:'#111', cursor: highlightMatch ? 'pointer' : 'default' }}>
         {/* Background */}
         {(hlBgImg && !heroIsNational)
-          ? <img key={hlBgImg} src={hlBgImg} alt="" onError={() => setHlBgImg(null)} style={{ position:'absolute', top:0, left:0, bottom:0, width:'113%', height:'100%', objectFit:'cover', objectPosition:'left 20%', animation:'fadeIn 0.7s ease' }}/>
+          ? <img key={hlBgImg} src={hlBgImg} alt="" onError={(e) => landscapeOnError(e, () => setHlBgImg(null))} style={{ position:'absolute', top:0, left:0, bottom:0, width:'113%', height:'100%', objectFit:'cover', objectPosition:'left 20%', animation:'fadeIn 0.7s ease' }}/>
           : heroIsNational
           ? <NationalHeroBackdrop/>
           : <div style={{ position:'absolute', inset:0, background:'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)' }}>
@@ -8108,7 +8117,7 @@ function PlayerHeroBg({ player, file }) {
   const [failed, setFailed] = React.useState(false);
   React.useEffect(() => { setFailed(false); }, [file]);
   return (file && !failed)
-    ? <img src={`image/landscape/${file}`} alt={player.name} onError={() => setFailed(true)} style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', objectPosition:'50% 25%' }}/>
+    ? <img key={file} src={landscapeSrc(file)} alt={player.name} onError={(e) => landscapeOnError(e, () => setFailed(true))} style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', objectPosition:'50% 25%' }}/>
     : <PlayerPhoto player={player} style={{ position:'absolute', inset:0 }}/>;
 }
 
