@@ -186,6 +186,17 @@ const API_BASE = (location.protocol === 'capacitor:' || location.protocol === 'f
   ? 'https://jumo-git-main-realkose1s-projects.vercel.app'
   : '';
 
+// 네이티브 앱은 번들 이미지를 쓴다 — 다음 빌드 전에 바뀐 사진은 여기 표에 두면 원격(배포 주소) 사진을 먼저 쓰고,
+// 못 불러오면(onError) 번들 사진으로 돌아간다. 원격 파일은 새 이름으로 둔다(옛 캐시와 섞이지 않게).
+const REMOTE_PLAYER_IMG = { '황희찬': 'image/heechan-s04.png' };
+const IS_NATIVE_SHELL = location.protocol === 'capacitor:' || location.protocol === 'file:';
+// src: 쓸 주소, onError: 실패하면 번들 사진으로(한 번만). 웹에서는 번들 경로 = 같은 서버라 그대로 쓴다.
+const playerImgProps = (name, bundled) => {
+  const remote = IS_NATIVE_SHELL ? REMOTE_PLAYER_IMG[name] : null;
+  if (!remote) return { src: bundled };
+  return { src: `${API_BASE}/${remote}`, onError: (e) => { const el = e.currentTarget; if (el.dataset.fb !== '1') { el.dataset.fb = '1'; el.src = bundled; } } };
+};
+
 const SB_URL = 'https://pxchmolcruhxbmvomsyy.supabase.co';
 const SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Y2htb2xjcnVoeGJtdm9tc3l5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc3NTk0ODgsImV4cCI6MjA5MzMzNTQ4OH0.WvxjnCkWD_LCgJTPdH3jtMc-maz0dSgS-A9SDHuy58U';
 const SB = supabase.createClient(SB_URL, SB_ANON);
@@ -959,9 +970,9 @@ const KOREAN_PLAYERS = {
   'FC Bayern München': { name: '김민재', nameEn: 'Kim Min-jae', number: 3, position: '센터백' },
   'FC Bayern': { name: '김민재', nameEn: 'Kim Min-jae', number: 3, position: '센터백' },
   // 황희찬 — Schalke 04 (분데스리가), 2026-09 Wolves 에서 이적
-  'Schalke 04': { name: '황희찬', nameEn: 'Hwang Hee-chan', number: 11, position: '공격수' },
-  'FC Schalke 04': { name: '황희찬', nameEn: 'Hwang Hee-chan', number: 11, position: '공격수' },
-  'Schalke': { name: '황희찬', nameEn: 'Hwang Hee-chan', number: 11, position: '공격수' },
+  'Schalke 04': { name: '황희찬', nameEn: 'Hwang Hee-chan', number: 7, position: '공격수' },
+  'FC Schalke 04': { name: '황희찬', nameEn: 'Hwang Hee-chan', number: 7, position: '공격수' },
+  'Schalke': { name: '황희찬', nameEn: 'Hwang Hee-chan', number: 7, position: '공격수' },
   // 조규성 — FC Midtjylland (Danish Superliga). 등번호 10 (라인업 확인)
   // 2026-09 홍현석 합류(Mainz 에서 이적) — 같은 팀 두 번째 선수는 KOREAN_PLAYERS_EXTRA 에.
   'Midtjylland': { name: '조규성', nameEn: 'Cho Gue-sung', number: 10, position: '공격수' },
@@ -1356,6 +1367,7 @@ const isMutedEvent = (ev) => ev === '미출전' || ev === '확인 불가';
 // 경기 상세·팀 상세 헤더처럼 한 줄을 통째로 쓰는 곳은 원래 이름 그대로 둔다.
 const TEAM_SHORT = {
   // 분데스리가 · 2.분데스리가
+  'Heart Of Midlothian': 'Hearts', 'Heart Of Midlothian FC': 'Hearts', 'Heart of Midlothian FC': 'Hearts',
   'Borussia Mönchengladbach': "M'gladbach", 'Borussia Dortmund': 'Dortmund',
   'Eintracht Frankfurt': 'Frankfurt', 'Bayern München': 'Bayern',
   '1899 Hoffenheim': 'Hoffenheim', 'SC Paderborn 07': 'Paderborn',
@@ -2774,7 +2786,7 @@ const ALL_PLAYERS = [
   { id: 1,  name: '손흥민',  nameEn: 'Son Heung-min',   number: 7,  sport: '축구',   team: 'LAFC',       league: 'MLS',        position: '공격수',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0, rating: 0, startRate: 90, age: 33, birth: '1992.07.08', height: '183cm', espnLeague: 'usa.1',  espnId: 149945, espnTeamId: 18966, apiFootballId: 186, fotmobId: 212867 },
   { id: 2,  name: '이강인',  nameEn: 'Lee Kang-in',     number: 7,  sport: '축구',   team: 'Atletico',   league: 'La Liga',    position: '미드필더', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 60, age: 25, birth: '2001.02.19', height: '173cm', espnLeague: 'esp.1',  espnId: 274197, espnTeamId: 1068, apiFootballId: 927, fotmobId: 940976 },
   { id: 3,  name: '김민재',  nameEn: 'Kim Min-jae',     number: 3,  sport: '축구',   team: 'Bayern',     league: 'Bundesliga', position: '센터백',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 65, age: 29, birth: '1996.11.15', height: '190cm', espnLeague: 'ger.1',  espnId: 157688, espnTeamId: 132, apiFootballId: 2897, fotmobId: 828159 },
-  { id: 6,  name: '황희찬',  nameEn: 'Hwang Hee-chan',  number: 11, sport: '축구',   team: 'Schalke 04', league: 'Bundesliga', position: '공격수',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 65, age: 30, birth: '1996.01.26', height: '177cm', espnLeague: 'ger.1',  espnId: 237224, espnTeamId: 133, apiFootballId: 24888, fotmobId: 620026 },
+  { id: 6,  name: '황희찬',  nameEn: 'Hwang Hee-chan',  number: 7, sport: '축구',   team: 'Schalke 04', league: 'Bundesliga', position: '공격수',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 65, age: 30, birth: '1996.01.26', height: '177cm', espnLeague: 'ger.1',  espnId: 237224, espnTeamId: 133, apiFootballId: 24888, fotmobId: 620026 },
   { id: 7,  name: '황인범',  nameEn: 'Hwang In-beom',   number: 16, sport: '축구',   team: 'Porto',      league: 'Primeira Liga', position: '미드필더', nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 50, age: 29, birth: '1996.09.20', height: '177cm', espnLeague: 'por.1',  espnId: 280061, espnTeamId: 437, apiFootballId: 2901, fotmobId: 623698 },
   { id: 8,  name: '조규성',  nameEn: 'Cho Gue-sung',    number: 10,  sport: '축구',   team: 'Midtjylland',league: 'Superliga',  position: '공격수',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 70, age: 28, birth: '1998.01.25', height: '190cm', espnLeague: 'den.1',  espnId: 303464, espnTeamId: 572, apiFootballId: 34211, fotmobId: 1026781 },
   { id: 25, name: '이한범',  nameEn: 'Lee Han-Beom',   number: 3,  sport: '축구',   team: 'Club Brugge',league: 'Pro League', position: '센터백',   nation: '🇰🇷', goals: 0,  assists: 0,  matches: 0,  rating: 0,   startRate: 85, age: 24, birth: '2002.06.17', height: '190cm', espnLeague: 'bel.1',  apiFootballId: 237218, espnId: 297788, espnTeamId: 570, fotmobId: 1232253 },
@@ -3345,7 +3357,7 @@ function PlayerPhoto({ player, style={}, tint='var(--bg)', objectPosition='50% 5
   return (
     <div style={{ position:'relative', overflow:'hidden', ...style }}>
       {imagePath ? (
-        <img src={imagePath} alt={player.name} style={{
+        <img {...playerImgProps(player.name, imagePath)} alt={player.name} style={{
           width:'100%', height:'100%', objectFit:'cover',
           objectPosition,
           display:'block', filter:'brightness(1.1) contrast(1.05)',
@@ -4210,6 +4222,135 @@ function HomeV1({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
 }
 
 // ─── TODAY MATCHES CAROUSEL ──────────────────────────────────
+// ── 주말 활약 히어로 ───────────────────────────────────────────
+// 주말 창(KST): 킥오프가 토 00:00 ~ 월 12:00. 창 안의 팔로우 선수 축구 경기가 모두 끝난 뒤 ~ 월 24:00(화 00:00 KST)까지.
+// 기기 시간대와 무관하게 KST 로만 계산한다(시각에 +9h 를 더해 UTC 메서드로 읽는다).
+const KST_MS = 9 * 3600e3;
+const kstWeekend = (nowMs) => {
+  const k = new Date(nowMs + KST_MS);
+  const since = (k.getUTCDay() + 1) % 7;                       // 토 0 · 일 1 · 월 2 · 화 3 …
+  const midnight = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - KST_MS;
+  const start = midnight - since * 86400e3;
+  return { start, end: start + 2 * 86400e3 + 12 * 3600e3, showUntil: start + 3 * 86400e3, since };
+};
+const kstMD = (ms) => { const d = new Date(ms + KST_MS); return `${d.getUTCMonth() + 1}.${d.getUTCDate()}`; };
+const WEEKEND_VOID_RE = /POSTPONED|CANCEL|SUSPEND|ABANDON/i;   // 연기·취소는 남은 경기로 세지 않는다
+const WEEKEND_MAX = 4;
+function computeWeekendRoundup(allMatches, nowMs) {
+  const w = kstWeekend(nowMs);
+  if (w.since > 2 || nowMs >= w.showUntil) return null;
+  const kpsOf = (m) => (m.followedKoreans?.length ? m.followedKoreans : (m.koreanPlayers || [m.koreanPlayer])).filter(k => k && !k.isTeam);
+  const inWin = (allMatches || []).filter(m => {
+    if (!m || !m.fullDate || !(m.sport || '').includes('⚽') || WEEKEND_VOID_RE.test(m.status || '')) return false;
+    const t = Date.parse(m.fullDate);
+    return t >= w.start && t <= w.end && kpsOf(m).length > 0;
+  });
+  if (!inWin.length || inWin.some(m => !isFinalStatus(m.status))) return null;   // 남은(라이브 포함) 경기가 있으면 아직
+  const stats = {};
+  const played = new Set();
+  inWin.forEach(m => kpsOf(m).forEach(k => {
+    const ev = (m.events || []);
+    const g = k.matchGoals > 0 ? k.matchGoals : ev.filter(e => e.type === 'goal' && e.player === k.name).length;
+    const a = k.matchAssists > 0 ? k.matchAssists : ev.filter(e => e.type === 'assist' && e.player === k.name).length;
+    const e = k.event || '';
+    if (g > 0 || a > 0 || k.minutesPlayed > 0 || e === '풀타임' || e === '출전 완료' || /분 출전/.test(e)) played.add(k.name);
+    if (g + a <= 0) return;
+    const s = stats[k.name] || (stats[k.name] = { name: k.name, goals: 0, assists: 0, rep: null });
+    s.goals += g; s.assists += a;
+    const t = Date.parse(m.fullDate), rec = g + a;
+    // 상대·점수는 기록이 더 많은(같으면 최근) 경기
+    if (!s.rep || rec > s.rep.rec || (rec === s.rep.rec && t > s.rep.t)) s.rep = { m, k, rec, t };
+  }));
+  const all = Object.values(stats).map(s => ({ ...s, rating: parseFloat(s.rep.k.sfRating) || 0 }))
+    .sort((a, b) => (b.goals - a.goals) || (b.assists - a.assists) || (b.rating - a.rating));
+  if (all.length < 2) return null;
+  return {
+    cands: all.slice(0, WEEKEND_MAX), extra: Math.max(0, all.length - WEEKEND_MAX),
+    goals: all.reduce((n, s) => n + s.goals, 0), assists: all.reduce((n, s) => n + s.assists, 0),
+    played: played.size, range: `${kstMD(w.start)} – ${kstMD(w.start + 2 * 86400e3)}`,
+  };
+}
+// 엠블럼 24px — 가로로 긴 로고(스완지 등)는 흰 원 안에서 가운데를 잘라 비슷한 크기로 보이게 한다.
+// 사진 좌우 끝 12%를 투명으로 넘겨, 옆 사진과 겹칠 때 어깨가 네모 가장자리에서 세로로 끊겨 보이지 않게 한다(아래 끝은 그대로).
+const EDGE_FADE = 'linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%)';
+function WeekendCrest({ code, logo }) {
+  const url = useTeamLogoUrl(logo);
+  const [wide, setWide] = React.useState(false);
+  if (!url) return <TeamBadge code={code} size={24} logo={logo}/>;
+  const onLoad = (e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; if (w && h) setWide(w / h > 1.25); };
+  return wide ? (
+    <span style={{ width:24, height:24, borderRadius:'50%', background:'#fff', overflow:'hidden', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+      <img src={url} alt="" onLoad={onLoad} style={{ height:22, width:'auto', maxWidth:'none', flexShrink:0, display:'block' }}/>
+    </span>
+  ) : <img src={url} alt="" onLoad={onLoad} style={{ width:24, height:24, objectFit:'contain', flexShrink:0, display:'block' }}/>;
+}
+function WeekendRoundupHero({ data, onMatch, onNotif, unreadCount = 0, nativeTabBar = false }) {
+  const { cands, extra, goals, assists, played, range } = data;
+  const n = cands.length;
+  const total = [goals > 0 ? `${goals}골` : '', assists > 0 ? `${assists}도움` : ''].filter(Boolean).join(' ');
+  // 2~3명이면 사진을 조금 더 크게(칸 폭에 비례하되 위쪽 글자와 겹치지 않는 선까지).
+  const face = n >= 4 ? 130 : n === 3 ? 142 : 150;
+  const namesTop = n >= 4 ? 130 : 124;
+  return (
+    <div style={{ position:'relative', height:360, overflow:'hidden', background:'#111' }}>
+      <div style={{ position:'absolute', inset:0, background:'linear-gradient(180deg, #12307a 0%, #0f2559 38%, #0b0b0d 100%)' }}/>
+      <div style={{ position:'absolute', inset:0, background:'repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0px, rgba(255,255,255,0.035) 1px, transparent 1px, transparent 9px)', WebkitMaskImage:'linear-gradient(180deg, #000 0%, transparent 70%)', maskImage:'linear-gradient(180deg, #000 0%, transparent 70%)' }}/>
+      <div style={{ position:'absolute', left:20, right:20, top:58 }}>
+        <div style={{ display:'flex', alignItems:'baseline', gap:10, whiteSpace:'nowrap' }}>
+          <span style={{ fontSize:34, fontWeight:900, letterSpacing:-1, lineHeight:'38px', color:'#fff' }}>주말 활약</span>
+          <span style={{ fontSize:20, fontWeight:900, letterSpacing:-0.5, color:'#f5c400' }}>{total}</span>
+        </div>
+        <div style={{ marginTop:2, fontSize:12, fontWeight:500, color:'rgba(255,255,255,0.65)', lineHeight:'16px' }}>{range} · {played}명 출전{extra > 0 ? ` · 외 ${extra}명` : ''}</div>
+      </div>
+      <div style={{ position:'absolute', left:16, right:16, top:namesTop, display:'flex' }}>
+        {cands.map(c => {
+          const m = c.rep.m, k = c.rep.k;
+          const mine = k.team === m.home.code ? m.home : m.away, opp = mine === m.home ? m.away : m.home;
+          const rec = [c.goals > 0 ? `${c.goals}골` : '', c.assists > 0 ? `${c.assists}도움` : ''].filter(Boolean).join(' ');
+          const L = rec.length;
+          const recSize = n >= 4 ? (L <= 3 ? 20 : L <= 6 ? 15 : 12) : (L <= 6 ? 20 : 16);
+          const myScore = mine.score, oppScore = opp.score;
+          // 표(TEAM_SHORT)를 먼저 본다 — 일반 화면은 한 줄에 들어가는 이름은 그대로 두지만 여기선 칸이 좁다.
+          const oppShort = TEAM_SHORT[opp.name] || shortTeamName(opp.name);
+          return (
+            <button key={c.name} onClick={() => onMatch(m)} aria-label={`${c.name} ${rec}, ${oppShort} ${myScore}대${oppScore} 경기 보기`}
+              style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', alignItems:'center', background:'none', border:0, padding:0, margin:0, color:'#fff', font:'inherit', cursor:'pointer', WebkitTapHighlightColor:'transparent' }}>
+              <div style={{ marginBottom:6 }}><WeekendCrest code={mine.code} logo={mine.logo}/></div>
+              <div style={{ fontSize:14, fontWeight:800, letterSpacing:-0.5, lineHeight:'18px', whiteSpace:'nowrap' }}>{c.name}</div>
+              <div style={{ fontSize:recSize, fontWeight:900, letterSpacing:-0.5, lineHeight:'24px', color:'#f5c400', whiteSpace:'nowrap' }}>{rec}</div>
+              <div style={{ ...NUM, display:'flex', justifyContent:'center', maxWidth:'100%', fontSize:11, fontWeight:500, lineHeight:'14px', color:'rgba(255,255,255,0.65)' }}>
+                <span style={{ minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{oppShort}</span>
+                <span style={{ flexShrink:0, whiteSpace:'nowrap' }}>&nbsp;{myScore}:{oppScore}</span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ position:'absolute', left:16, right:16, bottom:0, height:face + 8, display:'flex' }}>
+        {cands.map(c => {
+          const pl = ALL_PLAYERS.find(p => p.name === c.name);
+          const size = c.rep.k.mom ? face + 8 : face;
+          return (
+            <div key={c.name} aria-hidden="true" onClick={() => onMatch(c.rep.m)} style={{ flex:1, minWidth:0, position:'relative', zIndex: c.rep.k.mom ? 2 : 1, cursor:'pointer' }}>
+              {pl && <div style={{ position:'absolute', left:'50%', bottom:0, width:size, height:size, marginLeft:-size / 2, WebkitMaskImage:EDGE_FADE, maskImage:EDGE_FADE, }}><PlayerPhoto player={pl} style={{ width:size, height:size }}/></div>}
+              {c.rep.k.mom && <div style={{ position:'absolute', left:0, right:0, bottom:6, display:'flex', justifyContent:'center' }}>
+                <span style={{ padding:'3px 7px', borderRadius:999, background:MOM_GOLD, color:'#1a1305', ...NUM, fontSize:11, fontWeight:700, lineHeight:1, letterSpacing:0.5 }}>MOM</span>
+              </div>}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ position:'absolute', top:12, left:20, right:20, display:'flex', justifyContent:'space-between', alignItems:'center', zIndex:5 }}>
+        <span style={{ fontSize:15, fontWeight:900, color:'#fff', letterSpacing:2, textTransform:'uppercase', display:'inline-flex', alignItems:'center' }}>JUMO<SyncSpinner color="rgba(255,255,255,0.7)" style={{ marginLeft:6 }}/></span>
+        <button onClick={e => { e.stopPropagation(); onNotif(); }} style={{ ...LG.base, ...LG.circle, color:'rgba(255,255,255,0.85)', position:'relative', display: nativeTabBar ? 'none' : 'flex' }}>
+          <svg width="18" height="18" viewBox="0 0 22 22" fill="none"><path d="M11 2a7 7 0 00-7 7v4l-1.5 2.5h17L18 13V9a7 7 0 00-7-7z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" fill="none"/><path d="M9 18.5a2 2 0 004 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+          {unreadCount > 0 && <span style={{ position:'absolute', top:-2, right:-2, minWidth:16, height:16, padding:'0 4px', borderRadius:8, background:'#e63030', color:'#fff', fontSize:9, fontWeight:800, display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 0 0 1.5px rgba(0,0,0,0.4)' }}>{unreadCount > 99 ? '99+' : unreadCount}</span>}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function TodayMatchesCarousel({ todayMatches, matches, now, onMatch, tweaks }) {
   const hasMomCard = todayMatches.some(isMomTodayCard);   // 번짐이 위아래에서 잘리지 않게 MOM 이 있을 때만 여백을 늘린다
   const scrollRef = React.useRef(null);
@@ -4505,14 +4646,14 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
     // MOM 경기는 다음 경기가 한참(MOM_HERO_YIELD_H 초과) 남았을 때 '출격 대기'에 밀리지 않는다.
     if (bestFinished && isMomHero(bestFinished) &&
         (!nextUp || (new Date(nextUp.fullDate) - now) / 3600000 > MOM_HERO_YIELD_H)) {
-      return { match: bestFinished, priority: 4 };
+      return { match: bestFinished, priority: 4, nextUp };
     }
     if (nextUp && (!bestFinished ||
         (new Date(nextUp.fullDate) - now) < (now - new Date(bestFinished.fullDate)))) {
-      return { match: nextUp, priority: 5 };
+      return { match: nextUp, priority: 5, nextUp };
     }
-    if (bestFinished) return { match: bestFinished, priority: 4 };
-    return { match: best, priority: 5 };
+    if (bestFinished) return { match: bestFinished, priority: 4, nextUp };
+    return { match: best, priority: 5, nextUp };
   };
 
   const highlightData = getHighlightMatch();
@@ -4696,6 +4837,12 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
   // 라이브(1)·종료(4)에 더해, 시간 비교에서 이긴 다음 경기(5, '출격 대기')도 히어로를 연다.
   const showHero = !!highlightData && [1, 4, 5].includes(highlightData.priority);
   const finishedHeadline = isFinishedHighlight ? buildFinishedHeadline(highlightMatch) : null;
+  // 주말 활약 히어로: 이적/축전 스포트라이트 > 라이브 > 다음 경기가 MOM_HERO_YIELD_H 이내면 기존 '출격 대기' > 주말 활약 > 기존.
+  // (국제 브레이크 히어로보다는 주말 활약이 먼저다 — 아래 분기에서 showWeekend 가 intlWindow 앞.)
+  const weekendData = React.useMemo(() => computeWeekendRoundup(allMatches, now.getTime()), [liveApiMatches, followed, Math.floor(now.getTime() / 30000)]);
+  // '출격 대기'가 될 수 있는 다음 경기(getHighlightMatch 의 nextUp = heroEligible 통과)가 곧이면 양보.
+  const nextSoonMs = highlightData?.nextUp && !WEEKEND_VOID_RE.test(highlightData.nextUp.status || '') ? Date.parse(highlightData.nextUp.fullDate) - now.getTime() : Infinity;
+  const nextSoon = nextSoonMs > 0 && nextSoonMs <= MOM_HERO_YIELD_H * 3600e3;
 
   // landscape image map: Korean name → filename in image/landscape/
   const LANDSCAPE_MAP = { '손흥민': 'heungmin.jpg', '이강인': 'kangin.jpg', '김민재': 'minjae.jpg', '황희찬': 'heechan.jpg', '황인범': 'inbeom.jpg', '조규성': 'guesung.jpg', '이한범': 'hanbeom.jpg', '오현규': 'hyungyu.jpg', '양현준': 'hyunjun.jpg', '백승호': 'seungho.jpg', '배준호': 'junho.jpg', '엄지성': 'jisung.jpg', '설영우': 'youngwoo.jpg', '김하성': 'haseong.jpg', '이정후': 'junghoo.jpg', '김혜성': 'hyeseong.jpg', '이재성': 'jaesung.jpg', '홍현석': 'hyunseok.jpg', '정우영': 'wooyeong.jpg', '카스트로프': 'castrop.jpg', '박승수': 'seungsoo.jpg', '김지수': 'jisoo.jpg', '양민혁': 'minhyeok.jpg', '이태석': 'taeseok.jpg', '김민수': 'minsu.jpg', '김예건': 'yegeon.jpg', '송성문': 'songsm.jpg', '송민규': 'minkyu.jpg', '정상빈': 'sangbin.jpg' };
@@ -4758,6 +4905,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
       )}
     </div>
   ) : null;
+  const showWeekend = !!weekendData && !spotlightHero && highlightData?.priority !== 1 && !nextSoon;
 
   // 히어로와 하단 콘텐츠의 준비 시점은 다르다.
   //  · 히어로: 이적 스포트라이트는 데이터가 필요 없어 즉시 보여줄 수 있다.
@@ -4804,7 +4952,9 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
       {/* ── HIGHLIGHT CARD: 라이브/종료만 노출. 예정·없음이면 컴팩트 헤더(JUMO+벨)만.
              단, 이적 기념 기간이면(라이브 경기가 없을 때) 이적 히어로가 자리를 차지하고,
              국제 브레이크(A매치) 기간이면 대신 'INTERNATIONAL BREAK' 히어로가 채운다. ── */}
-      {spotlightHero ? spotlightHero : !showHero ? (
+      {spotlightHero ? spotlightHero : showWeekend ? (
+        <WeekendRoundupHero data={weekendData} onMatch={onMatch} onNotif={onNotif} unreadCount={unreadCount} nativeTabBar={nativeTabBar}/>
+      ) : !showHero ? (
         intlWindow ? (
           <InternationalBreakHero window={intlWindow} followedOrderedNames={followedOrderedNames}
             onMatch={onMatch} onNotif={onNotif} unreadCount={unreadCount} nativeTabBar={nativeTabBar} now={now.getTime()}/>
@@ -9463,7 +9613,7 @@ function NewsImage({ url, fallbackPlayer , variant = 'row', defer = false }) {
   return (
     <div style={{ width:'100%', height:'100%', display:'flex', alignItems:'center', justifyContent:'center', background:'var(--border)' }}>
       {fallbackSrc
-        ? <img src={fallbackSrc} alt="" style={{ width:44, height:44, borderRadius:'50%', objectFit:'cover', border:'2px solid var(--border2)' }}/>
+        ? <img {...playerImgProps(fallbackPlayer, fallbackSrc)} alt="" style={{ width:44, height:44, borderRadius:'50%', objectFit:'cover', border:'2px solid var(--border2)' }}/>
         : <svg width="32" height="32" viewBox="0 0 24 24" fill="none" opacity="0.3"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" strokeWidth="1.5"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="M3 15l5-4 4 3 3-2.5L21 15" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/></svg>
       }
     </div>
@@ -12113,11 +12263,13 @@ function App() {
     const now = Date.now();
     const kpsOf = (m) => [m.koreanPlayer, ...(m.koreanPlayers || []), ...(m.followedKoreans || [])].filter(Boolean);
     const ms = liveMatches || [];
+    // 주말 활약 히어로가 쓰는 주말 창의 경기는 36시간을 넘어도(월요일 밤의 토요일 경기) MOM 을 채운다 — 공유 af-detail 만 본다.
+    const wk = kstWeekend(now), weekendWin = wk.since <= 2 ? wk : null;
     const memo = momFoundRef.current;
     // 이미 판정한 경기가 목록 교체로 MOM 을 잃었으면 바로 다시 얹는다.
     if (ms.some(m => memo[String(m.id)] && kpsOf(m).some(k => memo[String(m.id)][k.name] && !k.mom))) applyMomFound(memo);
     const todo = ms.filter(m => m && !m.live && isFinalStatus(m.status) && m.fullDate &&
-      now - new Date(m.fullDate) < 36 * 3600 * 1000 && !momCheckedRef.current.has(String(m.id)) &&
+      (now - new Date(m.fullDate) < 36 * 3600 * 1000 || (weekendWin && Date.parse(m.fullDate) >= weekendWin.start && Date.parse(m.fullDate) <= weekendWin.end)) && !momCheckedRef.current.has(String(m.id)) &&
       kpsOf(m).some(k => !k.isTeam && k.sfRating && !k.mom));
     if (!todo.length) return;
     todo.forEach(m => momCheckedRef.current.add(String(m.id)));
