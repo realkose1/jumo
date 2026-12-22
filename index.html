@@ -4232,7 +4232,8 @@ function HomeV1({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
 
 // ─── TODAY MATCHES CAROUSEL ──────────────────────────────────
 // ── 주말 활약 히어로 ───────────────────────────────────────────
-// 주말 창(KST): 킥오프가 토 00:00 ~ 월 12:00. 창 안의 팔로우 선수 축구 경기가 모두 끝난 뒤 ~ 월 24:00(화 00:00 KST)까지.
+// 주말 창(KST): 킥오프가 토 00:00 ~ 월 12:00. 창 안의 팔로우 선수 축구 경기가 모두 끝난 뒤 ~ 화 24:00(수 00:00 KST)까지.
+// 월 24:00 까지는 지금처럼(스포트라이트·라이브·2시간 내 경기에만 양보), 화요일은 '별다른 소식'이 없을 때만 보인다(HomeV2 showWeekend).
 // 기기 시간대와 무관하게 KST 로만 계산한다(시각에 +9h 를 더해 UTC 메서드로 읽는다).
 const KST_MS = 9 * 3600e3;
 const kstWeekend = (nowMs) => {
@@ -4240,14 +4241,14 @@ const kstWeekend = (nowMs) => {
   const since = (k.getUTCDay() + 1) % 7;                       // 토 0 · 일 1 · 월 2 · 화 3 …
   const midnight = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - KST_MS;
   const start = midnight - since * 86400e3;
-  return { start, end: start + 2 * 86400e3 + 12 * 3600e3, showUntil: start + 3 * 86400e3, since };
+  return { start, end: start + 2 * 86400e3 + 12 * 3600e3, showUntil: start + 4 * 86400e3, since };
 };
 const kstMD = (ms) => { const d = new Date(ms + KST_MS); return `${d.getUTCMonth() + 1}.${d.getUTCDate()}`; };
 const WEEKEND_VOID_RE = /POSTPONED|CANCEL|SUSPEND|ABANDON/i;   // 연기·취소는 남은 경기로 세지 않는다
 const WEEKEND_MAX = 4;
 function computeWeekendRoundup(allMatches, nowMs) {
   const w = kstWeekend(nowMs);
-  if (w.since > 2 || nowMs >= w.showUntil) return null;
+  if (w.since > 3 || nowMs >= w.showUntil) return null;
   const kpsOf = (m) => (m.followedKoreans?.length ? m.followedKoreans : (m.koreanPlayers || [m.koreanPlayer])).filter(k => k && !k.isTeam);
   const inWin = (allMatches || []).filter(m => {
     if (!m || !m.fullDate || !(m.sport || '').includes('⚽') || WEEKEND_VOID_RE.test(m.status || '')) return false;
@@ -4853,6 +4854,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
   const showHero = !!highlightData && [1, 4, 5].includes(highlightData.priority);
   const finishedHeadline = isFinishedHighlight ? buildFinishedHeadline(highlightMatch) : null;
   // 주말 활약 히어로: 이적/축전 스포트라이트 > 라이브 > 다음 경기가 MOM_HERO_YIELD_H 이내면 기존 '출격 대기' > 주말 활약 > 기존.
+  // 화요일(KST)은 '별다른 소식'이 없을 때만 보인다 — 주말 창 밖에서 끝난 경기가 하이라이트이고 팔로우 선수가 거기서 기록(골·도움·홈런·안타·MOM)을 냈으면 그 경기가 먼저.
   // (국제 브레이크 히어로보다는 주말 활약이 먼저다 — 아래 분기에서 showWeekend 가 intlWindow 앞.)
   const weekendData = React.useMemo(() => computeWeekendRoundup(allMatches, now.getTime()), [liveApiMatches, followed, Math.floor(now.getTime() / 30000)]);
   // '출격 대기'가 될 수 있는 다음 경기(getHighlightMatch 의 nextUp = heroEligible 통과)가 곧이면 양보.
@@ -4920,7 +4922,17 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
       )}
     </div>
   ) : null;
-  const showWeekend = !!weekendData && !spotlightHero && highlightData?.priority !== 1 && !nextSoon;
+  const tuesdayNews = (() => {
+    const wk = kstWeekend(now.getTime());
+    if (wk.since !== 3 || highlightData?.priority !== 4 || !highlightMatch?.fullDate) return false;
+    const t = Date.parse(highlightMatch.fullDate);
+    if (t >= wk.start && t <= wk.end) return false;                 // 주말 창 안의 경기는 주말 활약에 이미 담긴다
+    const kps = (highlightMatch.followedKoreans?.length ? highlightMatch.followedKoreans : (highlightMatch.koreanPlayers || [highlightMatch.koreanPlayer])).filter(k => k && !k.isTeam);
+    const ev = highlightMatch.events || [];
+    return kps.some(k => (k.matchGoals || 0) > 0 || (k.matchAssists || 0) > 0 || (k.homeRuns || 0) > 0 || (k.hits || 0) > 0 || k.mom
+      || ev.some(e => (e.type === 'goal' || e.type === 'assist') && e.player === k.name));
+  })();
+  const showWeekend = !!weekendData && !spotlightHero && highlightData?.priority !== 1 && !nextSoon && !tuesdayNews;
 
   // 히어로와 하단 콘텐츠의 준비 시점은 다르다.
   //  · 히어로: 이적 스포트라이트는 데이터가 필요 없어 즉시 보여줄 수 있다.
@@ -12279,7 +12291,7 @@ function App() {
     const kpsOf = (m) => [m.koreanPlayer, ...(m.koreanPlayers || []), ...(m.followedKoreans || [])].filter(Boolean);
     const ms = liveMatches || [];
     // 주말 활약 히어로가 쓰는 주말 창의 경기는 36시간을 넘어도(월요일 밤의 토요일 경기) MOM 을 채운다 — 공유 af-detail 만 본다.
-    const wk = kstWeekend(now), weekendWin = wk.since <= 2 ? wk : null;
+    const wk = kstWeekend(now), weekendWin = wk.since <= 3 ? wk : null;   // 화요일까지 주말 활약이 보일 수 있으니 MOM 도 채운다
     const memo = momFoundRef.current;
     // 이미 판정한 경기가 목록 교체로 MOM 을 잃었으면 바로 다시 얹는다.
     if (ms.some(m => memo[String(m.id)] && kpsOf(m).some(k => memo[String(m.id)][k.name] && !k.mom))) applyMomFound(memo);
