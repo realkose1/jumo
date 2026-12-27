@@ -4254,8 +4254,11 @@ function HomeV1({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
 
 // ─── TODAY MATCHES CAROUSEL ──────────────────────────────────
 // ── 주말 활약 히어로 ───────────────────────────────────────────
-// 주말 창(KST): 킥오프가 토 00:00 ~ 월 12:00. 월 00:00 부터 화 24:00(수 00:00 KST)까지 보인다(토·일에는 안 보인다).
+// 주말 창(KST): 킥오프가 토 00:00 ~ 월 12:00. 월 00:00 부터 화 24:00(수 00:00 KST)까지 보인다.
 // 월 00:00 에 창 안 경기가 남아 있어도 이미 끝난 경기만 집계해 보이고, 경기가 끝날 때마다 합계가 늘어난다.
+// 토·일에는 월 24:00 까지 남은 경기(예정·라이브, 연기·취소·출전 불가 확정 제외)가 하나도 없을 때만 보인다 —
+// 단 그 날짜들의 일정이 실제로 들어왔을 때만(afCoveredDates). 일정이 일부만 들어온 상태를 '남은 경기 없음'으로
+// 잘못 봐서 히어로가 떴다 사라지는 일을 막는다.
 // 월 24:00 까지는 지금처럼(스포트라이트·라이브·2시간 내 경기에만 양보), 화요일은 '별다른 소식'이 없을 때만 보인다(HomeV2 showWeekend).
 // 기기 시간대와 무관하게 KST 로만 계산한다(시각에 +9h 를 더해 UTC 메서드로 읽는다).
 const KST_MS = 9 * 3600e3;
@@ -4269,10 +4272,30 @@ const kstWeekend = (nowMs) => {
 const kstMD = (ms) => { const d = new Date(ms + KST_MS); return `${d.getUTCMonth() + 1}.${d.getUTCDate()}`; };
 const WEEKEND_VOID_RE = /POSTPONED|CANCEL|SUSPEND|ABANDON/i;   // 연기·취소는 남은 경기로 세지 않는다
 const WEEKEND_MAX = 4;
-function computeWeekendRoundup(allMatches, nowMs) {
+// 일정(AF 날짜별 조회)이 실제로 들어온 날짜(기기 현지 YYYY-MM-DD). fetchLiveMatches 가 날짜별로 채운다 —
+// 캐시·공유 목록만 깔린 화면, 조회에 실패한 날짜는 들어 있지 않다. 토·일 판정의 '남은 경기 없음'이 믿을 만한지 가리는 신호.
+const afCoveredDates = new Set();
+const weekendDateKey = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function computeWeekendRoundup(allMatches, nowMs, isDateCovered = () => true) {
   const w = kstWeekend(nowMs);
-  if (w.since < 2 || w.since > 3 || nowMs >= w.showUntil) return null;   // 토(0)·일(1)에는 안 보인다
+  if (w.since > 3 || nowMs >= w.showUntil) return null;
   const kpsOf = (m) => (m.followedKoreans?.length ? m.followedKoreans : (m.koreanPlayers || [m.koreanPlayer])).filter(k => k && !k.isTeam);
+  if (w.since < 2) {
+    // 토·일: 월 24:00 까지 남은 경기가 없어야 한다. 그 날짜들의 일정이 다 들어오지 않았으면 모르는 것이니 숨긴다.
+    const monEnd = w.start + 3 * 86400e3;
+    for (let t = w.start; t < monEnd; t += 6 * 3600e3) if (!isDateCovered(weekendDateKey(t))) return null;
+    if (!isDateCovered(weekendDateKey(monEnd - 1))) return null;
+    const remaining = (allMatches || []).some(m => {
+      if (!m || !m.fullDate || !(m.sport || '').includes('⚽') || WEEKEND_VOID_RE.test(m.status || '')) return false;
+      const t = Date.parse(m.fullDate);
+      if (!(t >= w.start && t <= monEnd)) return false;
+      const kps = kpsOf(m);
+      if (!kps.length || isFinalStatus(m.status) || m.isTimedOut) return false;
+      // 출전 불가가 확실한 경기(차출·결장급 부상)는 남은 경기로 세지 않는다. 판정이 애매하면(선수 일부만 불가, 정보 없음) 센다.
+      return !matchNoChance({ ...m, koreanPlayers: kps, koreanPlayer: kps[0] });
+    });
+    if (remaining) return null;
+  }
   const inWin = (allMatches || []).filter(m => {
     if (!m || !m.fullDate || !(m.sport || '').includes('⚽') || WEEKEND_VOID_RE.test(m.status || '')) return false;
     const t = Date.parse(m.fullDate);
@@ -4879,7 +4902,7 @@ function HomeV2({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
   // 주말 활약 히어로: 이적/축전 스포트라이트 > 라이브 > 다음 경기가 MOM_HERO_YIELD_H 이내면 기존 '출격 대기' > 주말 활약 > 기존.
   // 화요일(KST)은 '별다른 소식'이 없을 때만 보인다 — 주말 창 밖에서 끝난 경기가 하이라이트이고 팔로우 선수가 거기서 기록(골·도움·홈런·안타·MOM)을 냈으면 그 경기가 먼저.
   // (국제 브레이크 히어로보다는 주말 활약이 먼저다 — 아래 분기에서 showWeekend 가 intlWindow 앞.)
-  const weekendData = React.useMemo(() => computeWeekendRoundup(allMatches, now.getTime()), [liveApiMatches, followed, Math.floor(now.getTime() / 30000)]);
+  const weekendData = React.useMemo(() => computeWeekendRoundup(allMatches, now.getTime(), k => afCoveredDates.has(k)), [liveApiMatches, followed, Math.floor(now.getTime() / 30000), afCoveredDates.size]);
   // '출격 대기'가 될 수 있는 다음 경기(getHighlightMatch 의 nextUp = heroEligible 통과)가 곧이면 양보.
   const nextSoonMs = highlightData?.nextUp && !WEEKEND_VOID_RE.test(highlightData.nextUp.status || '') ? Date.parse(highlightData.nextUp.fullDate) - now.getTime() : Infinity;
   const nextSoon = nextSoonMs > 0 && nextSoonMs <= MOM_HERO_YIELD_H * 3600e3;
@@ -12618,11 +12641,13 @@ function App() {
           const isFresh = cachedHasFixtures && (Date.now() - new Date(cached.updated_at).getTime()) < ttlMs;
 
           let fixtures = isFresh ? cached.events : null;
+          if (isFresh) afCoveredDates.add(date);   // 신선한 공유 캐시 행도 받은 일정이다
           let afAt = isFresh ? (Date.parse(cached.updated_at) || 0) : 0;
 
           if (!fixtures) {
             const data = await afFetch(`path=fixtures&date=${date}`).catch(() => null);
             const fetched = data?.response;
+            if (Array.isArray(fetched)) afCoveredDates.add(date);   // 빈 응답도 '경기 없음'으로 믿을 수 있는 결과
             if (Array.isArray(fetched) && fetched.length > 0) {
               fixtures = slimAfFixtures(fetched);
               afAt = Date.now();
