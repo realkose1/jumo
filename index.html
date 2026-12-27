@@ -4254,7 +4254,8 @@ function HomeV1({ onMatch, onPlayer, onNotif, tweaks, liveApiMatches = [], isLoa
 
 // ─── TODAY MATCHES CAROUSEL ──────────────────────────────────
 // ── 주말 활약 히어로 ───────────────────────────────────────────
-// 주말 창(KST): 킥오프가 토 00:00 ~ 월 12:00. 창 안의 팔로우 선수 축구 경기가 모두 끝난 뒤 ~ 화 24:00(수 00:00 KST)까지.
+// 주말 창(KST): 킥오프가 토 00:00 ~ 월 12:00. 월 00:00 부터 화 24:00(수 00:00 KST)까지 보인다(토·일에는 안 보인다).
+// 월 00:00 에 창 안 경기가 남아 있어도 이미 끝난 경기만 집계해 보이고, 경기가 끝날 때마다 합계가 늘어난다.
 // 월 24:00 까지는 지금처럼(스포트라이트·라이브·2시간 내 경기에만 양보), 화요일은 '별다른 소식'이 없을 때만 보인다(HomeV2 showWeekend).
 // 기기 시간대와 무관하게 KST 로만 계산한다(시각에 +9h 를 더해 UTC 메서드로 읽는다).
 const KST_MS = 9 * 3600e3;
@@ -4270,14 +4271,14 @@ const WEEKEND_VOID_RE = /POSTPONED|CANCEL|SUSPEND|ABANDON/i;   // 연기·취소
 const WEEKEND_MAX = 4;
 function computeWeekendRoundup(allMatches, nowMs) {
   const w = kstWeekend(nowMs);
-  if (w.since > 3 || nowMs >= w.showUntil) return null;
+  if (w.since < 2 || w.since > 3 || nowMs >= w.showUntil) return null;   // 토(0)·일(1)에는 안 보인다
   const kpsOf = (m) => (m.followedKoreans?.length ? m.followedKoreans : (m.koreanPlayers || [m.koreanPlayer])).filter(k => k && !k.isTeam);
   const inWin = (allMatches || []).filter(m => {
     if (!m || !m.fullDate || !(m.sport || '').includes('⚽') || WEEKEND_VOID_RE.test(m.status || '')) return false;
     const t = Date.parse(m.fullDate);
     return t >= w.start && t <= w.end && kpsOf(m).length > 0;
-  });
-  if (!inWin.length || inWin.some(m => !isFinalStatus(m.status))) return null;   // 남은(라이브 포함) 경기가 있으면 아직
+  }).filter(m => isFinalStatus(m.status));   // 진행 중·예정 경기는 집계하지 않는다(끝나면 합계에 더해진다)
+  if (!inWin.length) return null;
   const stats = {};
   const played = new Set();
   inWin.forEach(m => kpsOf(m).forEach(k => {
