@@ -1249,43 +1249,42 @@ function koreansForTeam(teamName, teamCode, sport, matchState) {
   return matched.map(p => ({ ...p, team: teamCode }));
 }
 
-// ─── KOREAN BROADCAST RIGHTS (2025-26 시즌) ──────────────────
-// Keys matched against the match's tournament/competition name (m.competition).
-// Lookup falls back to substring match for naming variants.
+// ─── KOREAN BROADCAST RIGHTS (2026-27 시즌) ──────────────────
+// 원칙: '그 대회 전 경기를 국내에서 중계한다'는 근거가 있는 대회만 배지를 단다. 일부 경기만 골라
+// 중계하는 대회(챔피언십·FA컵 등)나 근거를 못 찾은 대회는 표시하지 않는다 — 틀린 배지보다 없는 편이 낫다.
 // 값은 배열 — 한 대회를 여러 곳에서 중계하면 전부 표시된다(BroadcastBadge가 ' · '로 연결).
-// 국내 중계가 확인되지 않은 대회는 빈 배열로 둔다: 틀린 채널명을 보여주는 것보다
-// 아무것도 표시하지 않는 편이 낫다.
-const BROADCASTERS = {
-  // 쿠팡플레이 — 2025-26시즌 EPL 독점 + 라리가·분데스리가·리그앙,
-  // 그리고 잉글랜드 패키지(챔피언십·리그원·FA컵·카라바오컵).
-  'Premier League': ['쿠팡플레이'],
-  'Bundesliga': ['쿠팡플레이'],
-  'Ligue 1': ['쿠팡플레이'],
-  'LaLiga': ['쿠팡플레이'],
-  'La Liga': ['쿠팡플레이'],
-  'Championship': ['쿠팡플레이'],
-  'FA Cup': ['쿠팡플레이'],
-  'EFL Cup': ['쿠팡플레이'],
-  'DFB Pokal': ['쿠팡플레이'],
-  'Coupe de France': ['쿠팡플레이'],
-  // 스포티비 NOW
-  'Serie A': ['스포티비 NOW'],
-  'UEFA Champions League': ['스포티비 NOW'],
-  'UEFA Europa League': ['스포티비 NOW'],
-  'UEFA Conference League': ['스포티비 NOW'],
-  // 복수 중계 — MLS는 Apple TV(MLS Season Pass)와 스포티비가 함께 중계.
-  'MLS': ['Apple TV', '스포티비'],
-  // 국내 중계 미확인 → 배지 미표시
-  'Eredivisie': [],
-  'Primeira Liga': [],
-  'Scottish Premiership': [],
-  'Süper Lig': [],
-  'Super Lig': [],
-  'Superliga': [],
-  'Serbian SuperLiga': [],
+// 판정 순서: ① API-Football 리그 id(m.leagueId)가 있으면 id 로만 ② ESPN 경기는 leagueKey(ESPN 리그 이름)
+// ③ 둘 다 없으면 정확한 이름 일치(+ 이름이 겹치는 대회는 나라까지). 부분 문자열 비교는 하지 않는다 —
+// '2. Bundesliga'·오스트리아 Bundesliga·이집트 Premier League·브라질 Serie A 에 붙던 문제.
+const BROADCAST_BY_AF_LEAGUE = {
+  39: ['쿠팡플레이'],        // 잉글랜드 Premier League
+  140: ['쿠팡플레이'],       // 스페인 La Liga
+  78: ['쿠팡플레이'],        // 독일 Bundesliga
+  2: ['스포티비 NOW'],       // UEFA Champions League (예선·플레이오프도 같은 id 라 구분하지 않는다)
+  253: ['Apple TV'],         // MLS — Apple TV(Season Pass)만
 };
-// MLB는 스포티비 NOW가 메인이고, 일부 경기는 Apple TV+로도 중계된다.
-const MLB_BROADCASTERS = ['스포티비 NOW', 'Apple TV+'];
+// ESPN 소스 경기 — 축구는 transformESPNEvent 의 leagueKey 가 ESPN 리그 이름('English Premier League' 등,
+// 나라가 이름에 들어 있다)이다. ESPN 경기의 competition 은 비어 있다. UEFA 경로는 리그 이름을 못 얻어
+// 'UEFA' 로 들어오므로 구분할 수 없고, 그대로 표시하지 않는다(예전에도 표시하지 않았다).
+const BROADCAST_BY_ESPN_LEAGUE = {
+  'English Premier League': ['쿠팡플레이'], 'Spanish LALIGA': ['쿠팡플레이'], 'German Bundesliga': ['쿠팡플레이'],
+  'UEFA Champions League': ['스포티비 NOW'], 'MLS': ['Apple TV'],
+};
+// id·leagueKey 가 없는 경기(옛 캐시 등): 이름이 한 대회뿐인 것만 이름으로.
+const BROADCAST_BY_NAME = {
+  'UEFA Champions League': ['스포티비 NOW'],
+  'Major League Soccer': ['Apple TV'],
+  'MLS': ['Apple TV'],
+};
+// 같은 이름이 여러 나라에 있는 대회는 나라(m.leagueCountry)까지 알 때만.
+const BROADCAST_BY_NAME_COUNTRY = {
+  'Premier League|England': ['쿠팡플레이'],
+  'Bundesliga|Germany': ['쿠팡플레이'],
+  'La Liga|Spain': ['쿠팡플레이'],
+  'LaLiga|Spain': ['쿠팡플레이'],
+};
+// MLB는 스포티비 NOW 만 — Apple TV+ 는 일부 경기뿐이라 표시하지 않는다.
+const MLB_BROADCASTERS = ['스포티비 NOW'];
 function getBroadcasters(m) {
   if (!m) return [];
   const sport = m.sport || '';
@@ -1293,12 +1292,11 @@ function getBroadcasters(m) {
   // '⚾'만 보고 뭉뚱그리면 안 된다(기존엔 AAA 경기에도 배지가 붙었다).
   if (sport.includes('MLB')) return MLB_BROADCASTERS;
   if (m.leagueKey === 'minor' || sport.includes('⚾')) return [];
+  if (m.leagueId != null) return BROADCAST_BY_AF_LEAGUE[m.leagueId] || [];
+  if (m.leagueKey) return BROADCAST_BY_ESPN_LEAGUE[m.leagueKey] || [];
   const comp = m.competition || '';
-  if (BROADCASTERS[comp]) return BROADCASTERS[comp];
-  const lower = comp.toLowerCase();
-  for (const key of Object.keys(BROADCASTERS)) {
-    if (lower.includes(key.toLowerCase())) return BROADCASTERS[key];
-  }
+  if (BROADCAST_BY_NAME[comp]) return BROADCAST_BY_NAME[comp];
+  if (m.leagueCountry && BROADCAST_BY_NAME_COUNTRY[`${comp}|${m.leagueCountry}`]) return BROADCAST_BY_NAME_COUNTRY[`${comp}|${m.leagueCountry}`];
   return [];
 }
 
@@ -14477,6 +14475,7 @@ function App() {
       home: { name: sideName(homeTeamName), code: homeCode, score: (liveAfterTimeout || isFinished || isTimedOut) ? (fx.goals?.home ?? 0) : null, logo: fx.teams.home?.logo || null, id: fx.teams.home?.id || null },
       away: { name: sideName(awayTeamName), code: awayCode, score: (liveAfterTimeout || isFinished || isTimedOut) ? (fx.goals?.away ?? 0) : null, logo: fx.teams.away?.logo || null, id: fx.teams.away?.id || null },
       leagueId: fx.league?.id || null,
+      leagueCountry: fx.league?.country || null,   // 방송 배지(getBroadcasters) — id 가 없는 옛 데이터와 같은 모양 유지용
       leagueSeason: fx.league?.season || null,
       // 종료 경기의 기본값은 '미출전'이 아니라 '확인 불가'다 — 라인업·이벤트를 아직
       // 안 받은 상태에서 '미출전 · 엔트리 제외 또는 부상'이라고 단정해 보였다(콜드
